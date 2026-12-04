@@ -75,6 +75,19 @@ Windows PowerShell:
 
 When prompted, choose at least one coding agent and optionally enable [RTK](https://github.com/rtk-ai/rtk) + [Headroom](https://github.com/headroomlabs-ai/headroom) token optimization for supported agents.
 
+#### Termux (Android ARM64)
+
+A native Termux profile is provided for CPython 3.14.10. It downloads a prebuilt
+wheelhouse from this repository's GitHub Actions workflow; it does not compile
+Python dependencies on the phone. See [the Termux installer guide](scripts/termux/README.md).
+
+```sh
+gh repo clone mymymydevproject/free-claude-code-termux "$HOME/free-claude-code-termux"
+sh "$HOME/free-claude-code-termux/scripts/termux/install.sh"
+```
+
+The private repository requires GitHub CLI authentication (`gh auth login`).
+
 ### 2. Start FCC
 
 #### Windows
@@ -293,7 +306,9 @@ For another API endpoint, open **Providers → Custom providers → Add provider
   [Copilot CLI 1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83)
   on PATH, then choose **Providers → OAuth providers → GitHub Copilot → Connect**.
   Finish signing in, then select a `github_copilot/<model-id>` from the model picker.
-  Available models and quotas depend on your subscription and organization policies.
+  The Termux installer supplies the pinned CLI through `glibc-runner`; no separate
+  manual CLI setup is needed there. Available models and quotas depend on your
+  subscription and organization policies.
   Restart an already-running agent after connecting.
 - Azure OpenAI uses the deployment names from your resource. Set
   `AZURE_OPENAI_BASE_URL` to its complete v1 endpoint, such as
@@ -512,7 +527,7 @@ in **Admin UI → Messaging**, then click **Apply**.
 <details>
 <summary><strong>Voice notes</strong></summary>
 
-NVIDIA NIM transcription support is included in every installation. In **Admin UI → Messaging → Voice**, enable voice notes, select `nvidia_nim`, and choose a supported model. Configure your **NVIDIA NIM API key** on the Providers page.
+NVIDIA NIM transcription support is included in supported desktop/server installations. In **Admin UI → Messaging → Voice**, enable voice notes, select `nvidia_nim`, and choose a supported model. Configure your **NVIDIA NIM API key** on the Providers page. The native Termux profile omits Riva/gRPC dependencies; this voice provider is unavailable there.
 
 For local Whisper on CPU or CUDA, re-run the installer with the local voice option:
 

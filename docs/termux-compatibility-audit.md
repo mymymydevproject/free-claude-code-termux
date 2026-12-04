@@ -1,6 +1,6 @@
 # Termux compatibility audit
 
-Status: initial static/runtime audit; no application code has been patched yet.
+Status: Termux adaptation in progress. The first native wheel (`pydantic-core`) has been validated on the target phone; the unified wheelhouse workflow and installer are prepared but still need a complete CI run and application smoke test.
 
 ## Target device
 
@@ -83,13 +83,12 @@ The installed system packages are not automatically visible inside a normal isol
 - Inspect shared-library dependencies and RPATH; reject wheels linked against glibc.
 - Smoke-test imports in a clean Termux environment.
 - Run targeted application tests and a local server health check on the phone.
-- Do not publish or push until the user reviews the diff and authorizes it.
+- Do not publish a GitHub Release or change repository visibility without the user's consent.
 
 
-## Build workflow prepared (not yet published)
+## Initial pydantic-core-only workflow (superseded)
 
-A manual-only GitHub Actions workflow has been drafted at
-`.github/workflows/build-termux-pydantic-core.yml`.
+The first pydantic-core-only workflow was used for the initial successful wheel build. It has now been replaced by a single combined wheelhouse workflow at `.github/workflows/build-termux-wheelhouse.yml`; the historical run and device test below remain valid.
 
 - Builds only `arm64-v8a` for the target phone.
 - Pins Pydantic source tag `v2.14.3` to commit
@@ -105,11 +104,9 @@ A manual-only GitHub Actions workflow has been drafted at
   `2c43349342a35fa7cbef38d4dd04c3ff06b88cb8`.
 - Runs the helper's unit tests, checks the wheel filename and metadata,
   verifies ELF dependencies/RPATH, writes SHA-256, and uploads a 7-day
-  workflow artifact.
+  workflow artifact. The original artifact had a 7-day retention period.
 
-The workflow does not publish a release, modify application dependencies,
-or push anything. The produced wheel still needs a real install/import test
-on the phone before the application dependency plan is changed.
+This initial workflow did not publish a release or modify the upstream repository. The pydantic-core wheel was later installed into a temporary test directory on the phone and passed its import/validator smoke test.
 
 Local checks completed: vendored Python files pass `compileall`; the exact
 upstream source tag/version and current Termux Python package version were
@@ -141,3 +138,54 @@ No build was run locally.
 - Result: native Android extension import and basic validator smoke test both passed.
 
 This validates the wheel on the target device. It does not yet mean the complete Free Claude Code dependency set is installed or that the application is fully running.
+
+
+## Unified Termux wheelhouse implementation (prepared, CI not yet run)
+
+The current branch now contains a single workflow,
+`.github/workflows/build-termux-wheelhouse.yml`, which builds the Android runtime
+set together and uploads one 30-day Actions artifact. It is designed for
+CPython 3.14.10 / Android API 24 / ARM64.
+
+### Dependency strategy
+
+- Build together in the same Actions job: `pydantic-core==2.50.4`,
+  `jiter==0.16.0`, and `audioop-lts==0.2.2`.
+- Download Android-compatible or pure-Python wheels for the remaining runtime
+  dependencies; do not compile them on the phone.
+- Reuse Termux packages `python-cryptography`, `python-rpds-py`, and their
+  `cffi` dependency through a venv created with `--system-site-packages`.
+- On Android, use base FastAPI rather than `[standard]`; omit `fastar` and the
+  CLI/cloud extras. Keep `tiktoken` off Android because token estimation has an
+  approximate fallback.
+- Keep NVIDIA Riva/gRPC voice support out of the Android runtime profile;
+  other platforms retain those dependencies. Discord remains in the Termux
+  profile because `audioop-lts` is built as an Android abi3 wheel.
+
+### Installer and Copilot OAuth
+
+`scripts/termux/install.sh` downloads the matching successful Actions artifact
+using the authenticated GitHub CLI, checks commit identity and SHA-256 sums,
+installs into a versioned virtual environment, and only then updates the
+`current` symlink and command wrappers. It does not compile dependencies on
+the device.
+
+The FCC already implements GitHub Copilot device-code OAuth using the official
+Copilot SDK and pinned CLI version `1.0.83`. The Termux installer installs the
+official `@github/copilot-linux-arm64` package and wraps its glibc executable
+with `glibc-runner`, then verifies the exact CLI version. A glibc-runner HTTPS
+smoke test to GitHub returned HTTP 200 on the target phone. The actual Copilot
+CLI binary and full device-code OAuth flow have not yet been tested on-device.
+
+### Remaining validation gates
+
+1. Run the unified GitHub Actions workflow and resolve any cross-build or
+   wheel-download issues.
+2. Download the resulting artifact on the phone and run the installer.
+3. Verify `fcc-doctor`, imports for the core server/Discord/Copilot SDK, and a
+   local HTTP health check.
+4. Complete the GitHub Copilot device-code flow from the FCC Admin UI and verify
+   model discovery plus one harmless test request.
+
+No GitHub Release has been created, and the upstream repository has not been
+modified.

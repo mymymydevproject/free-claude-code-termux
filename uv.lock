@@ -1,6 +1,10 @@
 version = 1
 revision = 5
 requires-python = "==3.14.10"
+resolution-markers = [
+    "sys_platform != 'android'",
+    "sys_platform == 'android'",
+]
 
 [[package]]
 name = "accelerate"
@@ -615,18 +619,19 @@ dependencies = [
     { name = "anyio" },
     { name = "cryptography", marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'" },
     { name = "discord-py" },
-    { name = "fastapi", extra = ["standard"] },
+    { name = "fastapi" },
+    { name = "fastapi", extra = ["standard"], marker = "sys_platform != 'android'" },
     { name = "github-copilot-sdk" },
     { name = "google-auth", extra = ["requests"] },
-    { name = "grpcio" },
-    { name = "grpcio-tools" },
+    { name = "grpcio", marker = "sys_platform != 'android'" },
+    { name = "grpcio-tools", marker = "sys_platform != 'android'" },
     { name = "httpx", extra = ["socks"] },
     { name = "httpx2", extra = ["socks"] },
     { name = "json5" },
     { name = "jsonschema" },
     { name = "loguru" },
     { name = "markdown-it-py" },
-    { name = "nvidia-riva-client" },
+    { name = "nvidia-riva-client", marker = "sys_platform != 'android'" },
     { name = "openai" },
     { name = "packaging" },
     { name = "pillow", marker = "sys_platform == 'darwin' or sys_platform == 'win32'" },
@@ -639,7 +644,7 @@ dependencies = [
     { name = "ruamel-yaml" },
     { name = "simplejson" },
     { name = "sqlalchemy" },
-    { name = "tiktoken" },
+    { name = "tiktoken", marker = "sys_platform != 'android'" },
     { name = "tomlkit" },
     { name = "uvicorn" },
 ]
@@ -677,11 +682,12 @@ requires-dist = [
     { name = "anyio", specifier = ">=4.16.0" },
     { name = "cryptography", marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'", specifier = "<49" },
     { name = "discord-py", specifier = ">=2.7.1" },
-    { name = "fastapi", extras = ["standard"], specifier = ">=0.141.1" },
+    { name = "fastapi", marker = "sys_platform == 'android'", specifier = ">=0.141.1" },
+    { name = "fastapi", extras = ["standard"], marker = "sys_platform != 'android'", specifier = ">=0.141.1" },
     { name = "github-copilot-sdk", specifier = ">=1.0.34" },
     { name = "google-auth", extras = ["requests"], specifier = ">=2.56.3" },
-    { name = "grpcio", specifier = ">=1.85.1" },
-    { name = "grpcio-tools", specifier = ">=1.85.1" },
+    { name = "grpcio", marker = "sys_platform != 'android'", specifier = ">=1.85.1" },
+    { name = "grpcio-tools", marker = "sys_platform != 'android'", specifier = ">=1.85.1" },
     { name = "httpx", extras = ["socks"], specifier = ">=0.28.1" },
     { name = "httpx2", extras = ["socks"], specifier = ">=2.7.0,<3" },
     { name = "json5", specifier = ">=0.17.3" },
@@ -689,7 +695,7 @@ requires-dist = [
     { name = "librosa", marker = "extra == 'voice-local'", specifier = ">=1.0.1" },
     { name = "loguru", specifier = ">=0.8.0" },
     { name = "markdown-it-py", specifier = ">=4.3.0" },
-    { name = "nvidia-riva-client", specifier = ">=2.28.0" },
+    { name = "nvidia-riva-client", marker = "sys_platform != 'android'", specifier = ">=2.28.0" },
     { name = "openai", specifier = ">=3.51.0" },
     { name = "packaging", specifier = ">=26.3" },
     { name = "pillow", marker = "sys_platform == 'darwin' or sys_platform == 'win32'", specifier = ">=13.0.0" },
@@ -702,7 +708,7 @@ requires-dist = [
     { name = "ruamel-yaml", specifier = ">=0.19.1" },
     { name = "simplejson", specifier = ">=4.3.0" },
     { name = "sqlalchemy", specifier = ">=2.1.8" },
-    { name = "tiktoken", specifier = ">=0.13.0" },
+    { name = "tiktoken", marker = "sys_platform != 'android'", specifier = ">=0.13.0" },
     { name = "tomlkit", specifier = ">=0.15.2" },
     { name = "torch", marker = "extra == 'voice-local'", specifier = ">=2.14.1", index = "https://download.pytorch.org/whl/cu130" },
     { name = "transformers", marker = "extra == 'voice-local'", specifier = ">=5.23.0" },
