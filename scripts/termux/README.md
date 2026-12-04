@@ -19,7 +19,7 @@ The installer refuses to use an artifact built from an older commit. It verifies
 
 ## GitHub Copilot OAuth
 
-FCC already implements GitHub Copilot device-code OAuth through the official Copilot SDK. On Termux, the installer additionally installs the official `@github/copilot-linux-arm64` **1.0.83** runtime and creates a small `copilot` launcher that invokes it through `glibc-runner`. This avoids the npm platform selector, which does not recognize Android as Linux.
+FCC already implements GitHub Copilot device-code OAuth through the official Copilot SDK. On Termux, the installer additionally installs the official `@github/copilot-linux-arm64` **1.0.83** runtime and creates a small `copilot` launcher that invokes it through `glibc-runner`. The launcher explicitly points Rustls to Termux’ CA bundle (`$PREFIX/etc/tls/cert.pem`); without `SSL_CERT_FILE`, the native CLI can fail before device-code login with `request failed: builder error`. This also applies to the CLI subprocess started by the FCC panel. The launcher avoids the npm platform selector, which does not recognize Android as Linux.
 
 The installer checks `copilot --no-auto-update --version`; it does not authenticate or access the user's account. To connect, start FCC and use **Admin UI → Providers → OAuth providers → GitHub Copilot → Connect**. Complete the displayed device-code flow in the browser.
 

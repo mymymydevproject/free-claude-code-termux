@@ -146,8 +146,12 @@ copilot_native="$copilot_prefix/node_modules/@github/copilot-linux-arm64/copilot
 [ -x "$copilot_native" ] || fail 'The official Copilot ARM64 executable was not installed.'
 copilot_linker="$PREFIX/glibc/lib/ld-linux-aarch64.so.1"
 [ -x "$copilot_linker" ] || fail 'The glibc dynamic linker was not found; install glibc-runner again.'
+copilot_ca_bundle="$PREFIX/etc/tls/cert.pem"
+[ -r "$copilot_ca_bundle" ] || fail "Termux CA bundle is missing or unreadable: $copilot_ca_bundle"
 cat > "$PREFIX/bin/copilot" <<EOF
 #!/data/data/com.termux/files/usr/bin/sh
+# Rustls on Android/Termux cannot discover Android's CA store automatically.
+export SSL_CERT_FILE="$copilot_ca_bundle"
 exec "$PREFIX/bin/grun" -s "$copilot_linker" --library-path "$PREFIX/glibc/lib" "$copilot_native" "\$@"
 EOF
 chmod 700 "$PREFIX/bin/copilot"
