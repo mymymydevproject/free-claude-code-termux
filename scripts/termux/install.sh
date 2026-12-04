@@ -103,7 +103,8 @@ import jiter
 import pydantic_core
 from pydantic_core import SchemaValidator, core_schema
 from copilot import CopilotClient, RuntimeConnection
-from free_claude_code.api.app import app
+from free_claude_code.api.app import create_app
+assert callable(create_app)
 from free_claude_code.providers.github_copilot.auth import CopilotAuthManager
 from free_claude_code.providers.github_copilot.sdk import SdkRuntime
 assert SchemaValidator(core_schema.int_schema()).validate_python("42") == 42
