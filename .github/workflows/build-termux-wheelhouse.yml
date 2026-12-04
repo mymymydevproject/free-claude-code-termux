@@ -146,7 +146,7 @@ jobs:
               cwd=root / "sources/jiter-0.16.0",
               check=True,
           )
-          produced = sorted(cfg.out_dir.glob("*.whl"))
+          produced = sorted(cfg.out_dir.glob("jiter-*.whl"))
           if len(produced) != 1:
               raise SystemExit(f"Expected one jiter wheel, found: {produced}")
           patch_extension_in_wheel(produced[0])
