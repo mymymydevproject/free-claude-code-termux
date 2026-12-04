@@ -118,7 +118,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sources dist/native
-          python -m pip download --no-deps --no-binary=:all: \
+          python -m pip download --no-deps --no-binary=:all: --no-build-isolation \
             --dest sources "jiter==${JITER_VERSION}"
           tar -xzf "sources/jiter-${JITER_VERSION}.tar.gz" -C sources
           python - <<'PY'
@@ -162,7 +162,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sources dist/native
-          python -m pip download --no-deps --no-binary=:all: \
+          python -m pip download --no-deps --no-binary=:all: --no-build-isolation \
             --dest sources "audioop-lts==${AUDIOOP_LTS_VERSION}"
           tar -xzf "sources/audioop_lts-${AUDIOOP_LTS_VERSION}.tar.gz" -C sources
           cd "sources/audioop_lts-${AUDIOOP_LTS_VERSION}"
