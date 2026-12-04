@@ -6,13 +6,14 @@ The phone installs prebuilt wheels only; native compilation happens in one GitHu
 ## Build and install
 
 1. Push the `termux` branch and wait for **Build Termux wheelhouse (Android ARM64)** to succeed.
-2. Authenticate GitHub CLI on the phone once (`gh auth login`). The repository is private, so the installer downloads the matching Actions artifact through `gh`.
-3. From Termux, clone the repository and run the installer:
+2. Authenticate GitHub CLI on the phone once (`gh auth login`). The repository is private, so `gh` is used both to fetch the installer and to download the matching Actions artifact.
+3. Run this single command in Termux; it fetches and immediately executes `scripts/termux/install.sh` without cloning the repository:
 
    ```sh
-   gh repo clone mymymydevproject/free-claude-code-termux "$HOME/free-claude-code-termux"
-   sh "$HOME/free-claude-code-termux/scripts/termux/install.sh"
+   gh api -H 'Accept: application/vnd.github.raw' 'repos/mymymydevproject/free-claude-code-termux/contents/scripts/termux/install.sh?ref=termux' | sh
    ```
+
+   Alternatively, clone the repository and run `sh scripts/termux/install.sh` manually.
 
 The installer refuses to use an artifact built from an older commit. It verifies wheel checksums, installs into a versioned virtual environment, and only then updates the `current` pointer.
 

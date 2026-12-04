@@ -81,12 +81,15 @@ A native Termux profile is provided for CPython 3.14.10. It downloads a prebuilt
 wheelhouse from this repository's GitHub Actions workflow; it does not compile
 Python dependencies on the phone. See [the Termux installer guide](scripts/termux/README.md).
 
+Authenticate GitHub CLI once with `gh auth login`, then run this single command in Termux:
+
 ```sh
-gh repo clone mymymydevproject/free-claude-code-termux "$HOME/free-claude-code-termux"
-sh "$HOME/free-claude-code-termux/scripts/termux/install.sh"
+gh api -H 'Accept: application/vnd.github.raw' 'repos/mymymydevproject/free-claude-code-termux/contents/scripts/termux/install.sh?ref=termux' | sh
 ```
 
-The private repository requires GitHub CLI authentication (`gh auth login`).
+This fetches and immediately runs the installer from the private repository; no manual
+clone or separate script invocation is needed. The installer downloads the matching,
+checksum-verified wheelhouse from GitHub Actions.
 
 ### 2. Start FCC
 
