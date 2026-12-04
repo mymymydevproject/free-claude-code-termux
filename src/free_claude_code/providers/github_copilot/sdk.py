@@ -163,7 +163,6 @@ class SdkRuntime:
                 _model(model)
                 for model in result.models
                 if model.id.strip()
-                and model.id.strip().casefold() != "auto"
                 and (
                     model.policy is None
                     or model.policy.state is ModelPolicyState.ENABLED

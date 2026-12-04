@@ -53,7 +53,7 @@ from free_claude_code.providers.openai_responses.transport import (
     OpenAIResponsesTransport,
 )
 from tests.provider_calls import provider_call
-from tests.providers.copilot_support import FakeRuntime, FakeSession
+from tests.providers.copilot_support import FakeRuntime, FakeSession, model
 from tests.providers.support import (
     continuation_seed,
     immediate_admission,
@@ -75,6 +75,18 @@ from tests.wire_payload import (
     object_array,
     object_payload,
 )
+
+
+@pytest.mark.asyncio
+async def test_auto_model_is_routable_for_free_accounts(tmp_path: Path) -> None:
+    harness = Harness(tmp_path, CopilotEgress.CHAT)
+    harness.runtime.name = "auto"
+    harness.runtime.available = (model("auto"),)
+    try:
+        assert "ok" in await collect(harness.stream(False))
+        assert harness.runtime.sessions[0].model_id == "auto"
+    finally:
+        await harness.close()
 
 
 @pytest.mark.asyncio
@@ -800,14 +812,18 @@ async def test_discovery_is_live_and_generation_cleanup_does_not_disconnect_acco
 
 
 @pytest.mark.asyncio
-async def test_auto_is_never_resolved_by_an_inference_turn(tmp_path: Path) -> None:
+async def test_auto_uses_copilot_auto_selection_for_free_accounts(
+    tmp_path: Path,
+) -> None:
     harness = Harness(tmp_path, CopilotEgress.CHAT)
+    harness.runtime.name = "auto"
+    harness.runtime.available = (model("auto"),)
     try:
-        with pytest.raises(InvalidRequestError, match="concrete"):
-            harness.provider.stream_responses(
-                OpenAIResponsesRequest(model="auto", input="hi"), provider_call("auto")
-            )
-        assert not harness.seen and harness.runtime.session_calls == 0
+        stream = harness.provider.stream_responses(
+            OpenAIResponsesRequest(model="auto", input="hi"), provider_call("auto")
+        )
+        assert "ok" in await collect(stream)
+        assert harness.runtime.sessions[0].model_id == "auto"
     finally:
         await harness.close()
 

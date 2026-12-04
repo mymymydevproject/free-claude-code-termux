@@ -126,9 +126,9 @@ class GitHubCopilotProvider(BaseProvider):
             raise ExecutionFailure(
                 FailureKind.UNAVAILABLE, 503, "Copilot provider is closing.", False
             )
-        if not model.strip() or model.strip().casefold() == "auto":
+        if not model.strip():
             raise InvalidRequestError(
-                "Choose a concrete model from the connected Copilot account."
+                "Choose a model from the connected Copilot account."
             )
 
     async def list_model_infos(self) -> frozenset[ProviderModelInfo]:

@@ -358,34 +358,34 @@ def test_endpoint_rejects_unsupported_or_unsafe_metadata(
 
 
 @pytest.mark.asyncio
-async def test_discovery_is_uncached_and_filters_auto_and_disabled_models(
+async def test_discovery_is_uncached_and_keeps_auto_but_filters_disabled_models(
     client: MagicMock,
 ) -> None:
-    def model(name: str, policy: str) -> Model:
-        return Model.from_dict(
-            {
-                "id": name,
-                "name": name,
-                "capabilities": {
-                    "supports": {
-                        "vision": True,
-                        "adaptive_thinking": "required",
-                        "reasoningEffort": True,
-                    },
-                    "limits": {
-                        "max_output_tokens": 42,
-                        "max_context_window_tokens": 100,
-                    },
+    def model(name: str, policy: str | None) -> Model:
+        payload = {
+            "id": name,
+            "name": name,
+            "capabilities": {
+                "supports": {
+                    "vision": True,
+                    "adaptive_thinking": "required",
+                    "reasoningEffort": True,
                 },
-                "policy": {"state": policy},
-                "supportedReasoningEfforts": ["low", "high"],
-            }
-        )
+                "limits": {
+                    "max_output_tokens": 42,
+                    "max_context_window_tokens": 100,
+                },
+            },
+            "supportedReasoningEfforts": ["low", "high"],
+        }
+        if policy is not None:
+            payload["policy"] = {"state": policy}
+        return Model.from_dict(payload)
 
     client.rpc.models.list = AsyncMock(
         return_value=SimpleNamespace(
             models=[
-                model("Auto", "enabled"),
+                model("auto", None),
                 model("claude", "enabled"),
                 model("disabled", "disabled"),
             ]
@@ -394,9 +394,11 @@ async def test_discovery_is_uncached_and_filters_auto_and_disabled_models(
     runtime = sdk.SdkRuntime()
     await runtime.start()
     result = await runtime.models()
-    assert [item.info.model_id for item in result] == ["claude"]
-    assert result[0].messages.adaptive_thinking == "required"
-    assert result[0].info.max_output_tokens == 42
+    assert [item.info.model_id for item in result] == ["auto", "claude"]
+    auto = result[0]
+    assert auto.info.max_output_tokens == 42
+    assert result[1].messages.adaptive_thinking == "required"
+    assert result[1].info.max_output_tokens == 42
     await runtime.models()
     assert client.rpc.models.list.await_count == 2
     await runtime.close()
