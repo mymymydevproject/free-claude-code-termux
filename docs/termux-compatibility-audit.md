@@ -126,3 +126,18 @@ No build was run locally.
 - Verified the helper CLI loads and exposes the expected `build` command.
 - Python source files pass `compileall`.
 - The temporary validation environment did not install anything into the project's runtime or the system Python environment.
+
+
+## First CI build and on-device smoke test
+
+- GitHub Actions run: [47407132732](https://github.com/mymymydevproject/free-claude-code-termux/actions/runs/47407132732) — completed successfully.
+- Produced wheel: `pydantic_core-2.50.4-cp314-cp314-android_24_arm64_v8a.whl`.
+- Termux Python package used: `3.14.10-2`.
+- Wheel size: 2,155,351 bytes.
+- SHA-256: `1f33ec82d789542c5a517080c850ead7f30ae64e0a332c331ca04e777f310246`.
+- Downloaded the artifact to the phone and verified its checksum.
+- Installed the wheel with `pip --target` into a temporary test directory, not into the active Termux environment.
+- On the phone's Python `3.14.10`, imported `pydantic_core` version `2.50.4`, created a native `SchemaValidator`, and verified that it converts the input string `"42"` to integer `42`.
+- Result: native Android extension import and basic validator smoke test both passed.
+
+This validates the wheel on the target device. It does not yet mean the complete Free Claude Code dependency set is installed or that the application is fully running.
