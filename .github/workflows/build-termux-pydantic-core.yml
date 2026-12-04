@@ -1,6 +1,12 @@
 name: Build pydantic-core for Termux (Android ARM64)
 
 on:
+  push:
+    branches:
+      - termux
+    paths:
+      - .github/workflows/build-termux-pydantic-core.yml
+      - third_party/android-pydantic-core-ci-tool/**
   workflow_dispatch:
 
 permissions:
