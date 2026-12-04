@@ -50,7 +50,23 @@ run_id=$(gh run list \
 [ -n "$run_id" ] || fail 'No successful wheelhouse build exists yet. Wait for the GitHub Actions workflow to finish.'
 run_sha=$(gh run view "$run_id" --repo "$REPOSITORY" --json headSha --jq .headSha)
 branch_sha=$(gh api "repos/$REPOSITORY/commits/$BRANCH" --jq .sha)
-[ "$run_sha" = "$branch_sha" ] || fail 'The latest branch commit does not have a successful wheelhouse build yet. Do not install an older artifact.'
+compare_json=$(gh api "repos/$REPOSITORY/compare/$run_sha...$branch_sha") || fail 'Could not verify whether the wheelhouse build is compatible with the current branch.'
+compare_status=$(printf '%s' "$compare_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("status", ""))')
+case "$compare_status" in
+    identical|ahead) ;;
+    *) fail 'The latest successful wheelhouse build is not an ancestor of the current branch. Run the heavy build before installing.' ;;
+esac
+changed_paths=$(printf '%s' "$compare_json" | python -c 'import json,sys; print("\n".join(f["filename"] for f in json.load(sys.stdin).get("files", [])))')
+while IFS= read -r changed_path; do
+    [ -n "$changed_path" ] || continue
+    case "$changed_path" in
+        pyproject.toml|uv.lock|requirements-termux*.txt|src/*|scripts/termux/export_requirements.py|third_party/android-pydantic-core-ci-tool/*|.github/workflows/build-termux-wheelhouse.yml)
+            fail "The wheelhouse is stale because a build input changed: $changed_path. Wait for the heavy workflow to finish."
+            ;;
+    esac
+done <<EOF_CHANGED_PATHS
+$changed_paths
+EOF_CHANGED_PATHS
 
 tmp_base=${TMPDIR:-$PREFIX/tmp}
 mkdir -p "$tmp_base"
@@ -68,7 +84,7 @@ gh run download "$run_id" \
 [ -f "$wheelhouse/requirements-termux.txt" ] || fail 'The runtime requirements file is missing.'
 [ -f "$wheelhouse/SHA256SUMS" ] || fail 'The wheel checksums are missing.'
 (cd "$wheelhouse" && sha256sum -c SHA256SUMS)
-python - "$wheelhouse/manifest.json" "$branch_sha" <<'PYMANIFEST'
+python - "$wheelhouse/manifest.json" "$run_sha" <<'PYMANIFEST'
 import json, sys
 manifest = json.load(open(sys.argv[1]))
 if manifest.get("source_commit") != sys.argv[2]:
@@ -128,9 +144,11 @@ npm install --prefix "$copilot_prefix" --force --no-audit --no-fund \
     "@github/copilot-linux-arm64@$COPILOT_CLI_VERSION"
 copilot_native="$copilot_prefix/node_modules/@github/copilot-linux-arm64/copilot"
 [ -x "$copilot_native" ] || fail 'The official Copilot ARM64 executable was not installed.'
+copilot_linker="$PREFIX/glibc/lib/ld-linux-aarch64.so.1"
+[ -x "$copilot_linker" ] || fail 'The glibc dynamic linker was not found; install glibc-runner again.'
 cat > "$PREFIX/bin/copilot" <<EOF
 #!/data/data/com.termux/files/usr/bin/sh
-exec "$PREFIX/bin/grun" -s "$copilot_native" "\$@"
+exec "$PREFIX/bin/grun" -s "$copilot_linker" --library-path "$PREFIX/glibc/lib" "$copilot_native" "\$@"
 EOF
 chmod 700 "$PREFIX/bin/copilot"
 copilot_version=$("$PREFIX/bin/copilot" --no-auto-update --version 2>&1) || fail "Copilot CLI could not start through glibc-runner: $copilot_version"

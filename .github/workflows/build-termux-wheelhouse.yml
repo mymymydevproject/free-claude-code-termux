@@ -8,7 +8,7 @@ on:
       - pyproject.toml
       - uv.lock
       - requirements-termux*.txt
-      - scripts/termux/**
+      - scripts/termux/export_requirements.py
       - src/**
       - third_party/android-pydantic-core-ci-tool/**
   workflow_dispatch:
@@ -37,6 +37,18 @@ jobs:
     steps:
       - name: Check out this repository
         uses: actions/checkout@v7
+
+      - name: Restore Android build caches
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            .ci-cache
+            ~/.cache/pip
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: fcc-termux-${{ runner.os }}-${{ hashFiles('uv.lock', 'third_party/android-pydantic-core-ci-tool/**', '.github/workflows/build-termux-wheelhouse.yml') }}
+          restore-keys: |
+            fcc-termux-${{ runner.os }}-
 
       - name: Check out the pinned Pydantic source
         uses: actions/checkout@v7
