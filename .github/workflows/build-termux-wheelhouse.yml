@@ -178,17 +178,48 @@ jobs:
             --dist-dir "$GITHUB_WORKSPACE/dist/native"
           cd "$GITHUB_WORKSPACE"
           python - <<'PY'
-          import glob, zipfile
+          import glob
+          import subprocess
+          import tempfile
+          import zipfile
           from pathlib import Path
+          from ci_tool.patch import patch_extension_in_wheel
+
           wheels = glob.glob("dist/native/audioop_lts-*.whl")
           if len(wheels) != 1:
               raise SystemExit(f"Expected one audioop-lts wheel, found: {wheels}")
-          with zipfile.ZipFile(wheels[0]) as archive:
+          wheel = Path(wheels[0])
+
+          # Termux's Android Python requires extension modules to depend on
+          # its shared libpython explicitly; unresolved symbols are not
+          # resolved from the embedding executable during dlopen.
+          with tempfile.TemporaryDirectory() as tmp:
+              root = Path(tmp)
+              with zipfile.ZipFile(wheel) as archive:
+                  names = archive.namelist()
+                  archive.extractall(root)
+              extensions = list(root.rglob("_audioop*.so"))
+              if len(extensions) != 1:
+                  raise SystemExit(f"Expected one _audioop extension, found: {extensions}")
+              subprocess.run(
+                  ["patchelf", "--add-needed", "libpython3.14.so", str(extensions[0])],
+                  check=True,
+              )
+              rebuilt = wheel.with_suffix(".repaired.whl")
+              with zipfile.ZipFile(rebuilt, "w", zipfile.ZIP_DEFLATED) as archive:
+                  for name in names:
+                      archive.write(root / name, arcname=name)
+          rebuilt.replace(wheel)
+
+          # Also applies the Termux libpython RPATH and verifies the ELF
+          # NEEDED allow-list, exactly as for pydantic-core and jiter.
+          patch_extension_in_wheel(wheel)
+          with zipfile.ZipFile(wheel) as archive:
               wheel_meta = next(n for n in archive.namelist() if n.endswith(".dist-info/WHEEL"))
               text = archive.read(wheel_meta).decode()
           if "Tag: cp313-abi3-android_24_arm64_v8a" not in text:
               raise SystemExit(f"Unexpected audioop-lts wheel tags:\n{text}")
-          print(Path(wheels[0]).name)
+          print(f"Patched and verified Termux libpython dependency: {wheel.name}")
           PY
 
       - name: Export the locked Android runtime requirements
