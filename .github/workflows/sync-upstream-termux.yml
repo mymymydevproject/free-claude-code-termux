@@ -1,0 +1,153 @@
+name: Sync upstream/main → Termux fork (Android)
+
+on:
+  schedule:
+    - cron: '0 */12 * * *'   # a cada 12 horas
+  workflow_dispatch:           # disparo manual a qualquer momento
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-termux
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: https://github.com/Alishahryar1/free-claude-code.git
+  UPSTREAM_BRANCH: main
+  TERMUX_BRANCH: termux
+
+jobs:
+  check-upstream-updates:
+    name: Verificar se upstream/main tem commits novos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      has_updates: ${{ steps.compare.outputs.has_updates }}
+      upstream_sha: ${{ steps.compare.outputs.upstream_sha }}
+      termux_sha: ${{ steps.compare.outputs.termux_sha }}
+    steps:
+      - name: Check out repository (termux branch)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TERMUX_BRANCH }}
+          fetch-depth: 0
+
+      - name: Configure Git (apenas leitura)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "${{ env.UPSTREAM_REPO }}" 2>/dev/null || true
+
+      - name: Fazer fetch do upstream/main
+        run: git fetch upstream ${{ env.UPSTREAM_BRANCH }} --depth 1
+
+      - name: Comparar upstream/main com termux
+        id: compare
+        run: |
+          set -euo pipefail
+          UPSTREAM_SHA="$(git rev-parse upstream/${{ env.UPSTREAM_BRANCH }})"
+          TERMUX_SHA="$(git rev-parse ${{ env.TERMUX_BRANCH }})"
+          BEHIND="$(git rev-list --count --right-only ${{ env.TERMUX_BRANCH }}...upstream/${{ env.UPSTREAM_BRANCH }} 2>/dev/null || echo 0)"
+          echo "upstream_sha=${UPSTREAM_SHA}" >> "$GITHUB_OUTPUT"
+          echo "termux_sha=${TERMUX_SHA}" >> "$GITHUB_OUTPUT"
+          echo "upstream=${UPSTREAM_SHA} termux=${TERMUX_SHA} behind=${BEHIND}"
+          if [ "${BEHIND:-0}" -gt 0 ]; then
+            echo "has_updates=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  merge-and-push:
+    name: Fazer merge e push no fork (dispara build do wheelhouse)
+    needs: check-upstream-updates
+    if: needs.check-upstream-updates.outputs.has_updates == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository (termux branch, histórico completo)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TERMUX_BRANCH }}
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT }}
+
+      - name: Configure Git com credenciais do fork
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "${{ env.UPSTREAM_REPO }}" 2>/dev/null || true
+          git remote set-url origin "https://x-access-token:${{ secrets.GH_PAT }}@github.com/${{ github.repository }}.git"
+
+      - name: Fazer fetch do upstream/main
+        run: git fetch upstream ${{ env.UPSTREAM_BRANCH }}
+
+      - name: Fazer merge upstream/main → termux
+        id: merge
+        run: |
+          set -euo pipefail
+          git checkout ${{ env.TERMUX_BRANCH }}
+          if ! git merge --no-commit --no-ff "upstream/${{ env.UPSTREAM_BRANCH }}"; then
+            echo "::error::Merge automático falhou — conflitos entre upstream/main e as adaptações Termux."
+            git merge --abort 2>/dev/null || true
+            echo "::group::Arquivos em conflito::"
+            git diff --name-only --diff-filter=U || true
+            echo "::endgroup::"
+            exit 1
+          fi
+          echo "merge_ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verificar se adaptações Termux foram preservadas
+        run: |
+          set -euo pipefail
+          for f in \
+            .github/workflows/build-termux-wheelhouse.yml \
+            .github/workflows/validate-termux.yml \
+            scripts/termux/install.sh \
+            scripts/termux/export_requirements.py \
+            requirements-termux.txt \
+            requirements-termux-wheelhouse.txt; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Arquivo crítico do Termux ausente após o merge: $f"
+              exit 1
+            fi
+          done
+          echo "Adaptações Termux preservadas após o merge."
+
+      - name: Commitar e fazer push do merge no fork (origin/termux)
+        if: success()
+        run: |
+          set -euo pipefail
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nenhuma mudança para commitar após o merge."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore(termux): sync upstream/main ${{ needs.check-upstream-updates.outputs.upstream_sha }} - Merged upstream/main into Termux/Android fork. Co-Authored-By: Claude Code <noreply@anthropic.com>"
+          git push origin ${{ env.TERMUX_BRANCH }}
+          echo "Merge e push realizados com sucesso para origin/${{ env.TERMUX_BRANCH }}."
+
+      - name: Fazer upload do artefato do resumo do merge
+        uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: fcc-termux-merge-summary-${{ needs.check-upstream-updates.outputs.upstream_sha }}
+          path: |
+            .github/workflows/build-termux-wheelhouse.yml
+            .github/workflows/validate-termux.yml
+          if-no-files-found: error
+          retention-days: 30
+
+  report-no-updates:
+    name: Relatório quando não há atualizações
+    needs: check-upstream-updates
+    if: needs.check-upstream-updates.outputs.has_updates == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Reportar que não há atualizações
+        run: |
+          echo "upstream=${{ needs.check-upstream-updates.outputs.upstream_sha }}"
+          echo "termux=${{ needs.check-upstream-updates.outputs.termux_sha }}"
+          echo "Nenhum commit novo no upstream/main desde a última sincronização. Nenhuma build gerada."
