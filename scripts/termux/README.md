@@ -34,3 +34,36 @@ The Copilot executable is a Linux/glibc binary, not an Android-native binary. It
 - NVIDIA Riva / `grpcio-tools` are not part of the Android runtime profile. The rest of the core server, Telegram, Discord, and Copilot integration remain in the dependency set.
 
 The upstream project remains AGPL-3.0-only. This Termux profile does not change the upstream repository.
+
+
+## Updates (`fcc-update`)
+
+The installer puts a Termux-native `fcc-update` in `$PREFIX/bin` (the desktop
+profile's uv-based updater is replaced inside the venv). It checks the tip of
+the `termux` branch at most once every 12 h (`FCC_TERMUX_UPDATE_INTERVAL_HOURS`)
+and delegates the install to `install.sh` above, so stale artifacts are never
+used:
+
+```sh
+fcc-update               # check (12 h interval) and install if newer
+fcc-update --check       # report only (exit 1 = update available)
+fcc-update --update-now  # force a check + install now
+```
+
+After updating, restart `fcc-server`; the running process keeps the old code.
+
+## Uninstall
+
+```sh
+sh scripts/termux/uninstall.sh          # program files only; keeps ~/.fcc data
+sh scripts/termux/uninstall.sh --purge  # also removes ~/.fcc (config + data)
+```
+
+## Owner tooling stays out of this repo
+
+Syncing this fork from upstream and dispatching the wheelhouse build are
+maintainer operations. They are intentionally **not** shipped in this
+repository (no tokens, no dispatch code): the maintainer runs a private,
+local-only admin updater on their own device. The scheduled
+`sync-upstream-termux.yml` workflow covers the unattended 12 h cadence, and
+the Admin UI of a normal install has no owner/dispatch surface.

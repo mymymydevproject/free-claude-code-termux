@@ -1,6 +1,12 @@
 # Termux compatibility audit
 
-Status: Termux adaptation in progress. The first native wheel (`pydantic-core`) has been validated on the target phone; the unified wheelhouse workflow and installer are prepared but still need a complete CI run and application smoke test.
+Status (updated 2026-12-12): the unified wheelhouse workflow and installer are
+complete and device-validated (successful CI builds since 2026-12-04; the
+maintainer's phone runs the 2026-12-09 build). Remaining work is operational:
+the 12-hourly upstream sync (`.github/workflows/sync-upstream-termux.yml`),
+opt-in GitHub Release publishing from the build workflow, and the
+`fcc-update` client updater (`scripts/termux/fcc-update`). The findings below
+are the original 2026-12-03 audit snapshot, kept for history.
 
 ## Target device
 

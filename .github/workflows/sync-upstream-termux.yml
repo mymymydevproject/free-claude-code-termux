@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: sync-upstream-termux
@@ -40,7 +41,9 @@ jobs:
           git remote add upstream "${{ env.UPSTREAM_REPO }}" 2>/dev/null || true
 
       - name: Fazer fetch do upstream/main
-        run: git fetch upstream ${{ env.UPSTREAM_BRANCH }} --depth 1
+        # Full fetch (no --depth): a shallow upstream tip has no merge-base
+        # with termux, so rev-list counts came out 0 and sync never fired.
+        run: git fetch upstream ${{ env.UPSTREAM_BRANCH }}
 
       - name: Comparar upstream/main com termux
         id: compare
@@ -48,7 +51,7 @@ jobs:
           set -euo pipefail
           UPSTREAM_SHA="$(git rev-parse upstream/${{ env.UPSTREAM_BRANCH }})"
           TERMUX_SHA="$(git rev-parse ${{ env.TERMUX_BRANCH }})"
-          BEHIND="$(git rev-list --count --right-only ${{ env.TERMUX_BRANCH }}...upstream/${{ env.UPSTREAM_BRANCH }} 2>/dev/null || echo 0)"
+          BEHIND="$(git rev-list --count ${{ env.TERMUX_BRANCH }}..upstream/${{ env.UPSTREAM_BRANCH }})"
           echo "upstream_sha=${UPSTREAM_SHA}" >> "$GITHUB_OUTPUT"
           echo "termux_sha=${TERMUX_SHA}" >> "$GITHUB_OUTPUT"
           echo "upstream=${UPSTREAM_SHA} termux=${TERMUX_SHA} behind=${BEHIND}"
@@ -89,6 +92,8 @@ jobs:
           git checkout ${{ env.TERMUX_BRANCH }}
           if ! git merge --no-commit --no-ff "upstream/${{ env.UPSTREAM_BRANCH }}"; then
             echo "::error::Merge automático falhou — conflitos entre upstream/main e as adaptações Termux."
+            git diff --name-only --diff-filter=U > conflicts.txt 2>/dev/null || true
+            { echo "## Sync upstream falhou (conflitos)"; echo; echo "Upstream: ${{ needs.check-upstream-updates.outputs.upstream_sha }}"; echo; echo '```'; cat conflicts.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
             git merge --abort 2>/dev/null || true
             echo "::group::Arquivos em conflito::"
             git diff --name-only --diff-filter=U || true
@@ -96,6 +101,18 @@ jobs:
             exit 1
           fi
           echo "merge_ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Abrir issue quando o merge falha
+        if: failure() && steps.merge.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="sync: conflitos upstream/main (${{ needs.check-upstream-updates.outputs.upstream_sha }})"
+          if gh issue list --repo "${{ github.repository }}" --search "$TITLE" --state open --json number --jq 'length' | grep -qx '0'; then
+            gh issue create --repo "${{ github.repository }}" --title "$TITLE" \
+              --body "O sync automático de 12h falhou ao mesclar upstream/main na branch termux. Arquivos em conflito (se capturados): ver conflicts.txt no job. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true
+          fi
 
       - name: Verificar se adaptações Termux foram preservadas
         run: |

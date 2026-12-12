@@ -91,6 +91,9 @@ This fetches and immediately runs the installer from the private repository; no 
 clone or separate script invocation is needed. The installer downloads the matching,
 checksum-verified wheelhouse from GitHub Actions.
 
+After installing, run `fcc-update` in Termux to stay on the newest successful
+wheelhouse build (checks at most every 12 hours; `--update-now` forces it).
+
 ### 2. Start FCC
 
 #### Windows
