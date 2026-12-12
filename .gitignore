@@ -17,3 +17,7 @@ llama_cache
 /test-results/
 .vscode
 /src/free_claude_code/assets/macos/fcc-desktop-*
+
+# Local owner-only tooling: never commit maintainer secrets/tooling.
+.fcc-admin-updater/
+.fcc/

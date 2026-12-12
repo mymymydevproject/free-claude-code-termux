@@ -1,0 +1,118 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# fcc-update (Termux profile only): keep this phone on the newest successful
+# wheelhouse build of the Termux fork.
+#
+#   fcc-update              Check (at most once per interval) and install if newer.
+#   fcc-update --check      Report only. Exit 0 = up to date, 1 = update available.
+#   fcc-update --update-now Force a check and install now, ignoring the interval.
+#   fcc-update --status     Same report as --check, always exits 0.
+#
+# The default interval is 12 h (FCC_TERMUX_UPDATE_INTERVAL_HOURS). The actual
+# install is delegated to scripts/termux/install.sh at the tip of the branch,
+# which re-validates the wheelhouse, smoke-tests it, and only then flips the
+# `current` symlink. This script never installs from a stale artifact.
+set -eu
+
+REPOSITORY="${FCC_TERMUX_REPO:-mymymydevproject/free-claude-code-termux}"
+BRANCH="${FCC_TERMUX_BRANCH:-termux}"
+INSTALL_ROOT="${FCC_TERMUX_INSTALL_ROOT:-$HOME/.fcc/termux}"
+INTERVAL_HOURS="${FCC_TERMUX_UPDATE_INTERVAL_HOURS:-12}"
+STAMP_FILE="$INSTALL_ROOT/.last-update-check"
+MODE="update"
+FORCE=0
+ASSUME_YES=0
+
+case "${1:-}" in
+    --check) MODE="check" ;;
+    --status) MODE="status" ;;
+    --update-now|--force) FORCE=1 ;;
+    --yes|-y) ASSUME_YES=1 ;;
+    "") ;;
+    *) printf 'fcc-update: unknown argument: %s\n' "$1" >&2; exit 2 ;;
+esac
+case "${2:-}" in
+    --yes|-y) ASSUME_YES=1 ;;
+    --update-now|--force) FORCE=1 ;;
+    "") ;;
+    *) printf 'fcc-update: unknown argument: %s\n' "$2" >&2; exit 2 ;;
+esac
+
+fail() { printf 'fcc-update: %s\n' "$*" >&2; exit 1; }
+
+command -v gh >/dev/null 2>&1 || fail 'gh CLI not found; run: pkg install gh && gh auth login'
+
+installed_sha() {
+    # Older installs left an empty marker file; the venv dir name is the sha.
+    if [ -s "$INSTALL_ROOT/current/.fcc-installed" ]; then
+        cat "$INSTALL_ROOT/current/.fcc-installed"
+    elif [ -L "$INSTALL_ROOT/current" ]; then
+        basename "$(readlink "$INSTALL_ROOT/current")"
+    else
+        printf 'none'
+    fi
+}
+
+latest_sha() {
+    gh api "repos/$REPOSITORY/commits/$BRANCH" --jq .sha 2>/dev/null || return 1
+}
+
+stamp_age_hours() {
+    [ -f "$STAMP_FILE" ] || return 1
+    now=$(date +%s)
+    mtime=$(stat -c %Y "$STAMP_FILE" 2>/dev/null || date -r "$STAMP_FILE" +%s 2>/dev/null) || return 1
+    case "$mtime" in ''|*[!0-9]*) return 1 ;; esac
+    printf '%s' $(( (now - mtime) / 3600 ))
+}
+
+touch_stamp() {
+    mkdir -p "$INSTALL_ROOT"
+    : > "$STAMP_FILE" 2>/dev/null || true
+}
+
+current_sha=$(installed_sha)
+case "$current_sha" in
+    none|'') fail "no FCC Termux install found under $INSTALL_ROOT; run the installer first" ;;
+esac
+
+if [ "$MODE" = update ] && [ "$FORCE" = 0 ]; then
+    age=$(stamp_age_hours || printf '999')
+    if [ "$age" -lt "$INTERVAL_HOURS" ]; then
+        printf 'fcc-update: checked %sh ago (interval %sh). Nothing to do; use --update-now to force.\n' "$age" "$INTERVAL_HOURS"
+        exit 0
+    fi
+fi
+
+printf 'fcc-update: checking %s (%s) ...\n' "$REPOSITORY" "$BRANCH"
+new_sha=$(latest_sha) || fail "could not read $BRANCH tip via gh (auth expired?)"
+touch_stamp
+
+if [ "$new_sha" = "$current_sha" ]; then
+    printf 'fcc-update: already on the newest build (%s).\n' "$current_sha"
+    exit 0
+fi
+
+printf 'fcc-update: update available: %s -> %s\n' "$current_sha" "$new_sha"
+if [ "$MODE" = check ]; then
+    exit 1
+fi
+if [ "$MODE" = status ]; then
+    exit 0
+fi
+
+if [ "$ASSUME_YES" = 0 ] && [ -t 0 ]; then
+    printf 'fcc-update: install the newest wheelhouse build now? [y/N] '
+    read -r answer
+    case "${answer}" in y|Y|yes|YES) ;; *) printf 'fcc-update: skipped. Run fcc-update --update-now to install later.\n'; exit 0 ;; esac
+fi
+
+tmp_base=${TMPDIR:-$PREFIX/tmp}
+mkdir -p "$tmp_base"
+installer=$(mktemp "$tmp_base/fcc-install.XXXXXX")
+trap 'rm -f "$installer"' EXIT HUP INT TERM
+gh api -H 'Accept: application/vnd.github.raw' \
+    "repos/$REPOSITORY/contents/scripts/termux/install.sh?ref=$BRANCH" > "$installer" \
+    || fail 'could not download scripts/termux/install.sh'
+sh -n "$installer" || fail 'downloaded installer failed syntax check; aborting'
+printf 'fcc-update: installing %s ...\n' "$new_sha"
+sh "$installer"
+printf 'fcc-update: done. Restart fcc-server to run the new build (running processes keep the old code).\n'
