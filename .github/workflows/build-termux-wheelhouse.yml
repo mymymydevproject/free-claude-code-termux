@@ -42,6 +42,11 @@ jobs:
     steps:
       - name: Check out this repository
         uses: actions/checkout@v7
+        with:
+          # hatch-vcs derives the wheel version from git tags; default shallow
+          # checkout has none and silently builds 0.1.devN+sha.
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Restore Android build caches
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
