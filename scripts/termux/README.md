@@ -5,17 +5,16 @@ The phone installs prebuilt wheels only; native compilation happens in one GitHu
 
 ## Build and install
 
-1. Push the `termux` branch and wait for **Build Termux wheelhouse (Android ARM64)** to succeed.
-2. Authenticate GitHub CLI on the phone once (`gh auth login`). The repository is private, so `gh` is used both to fetch the installer and to download the matching Actions artifact.
-3. Run this single command in Termux; it fetches and immediately executes `scripts/termux/install.sh` without cloning the repository:
+1. Push the `termux` branch and wait for **Build Termux wheelhouse (Android ARM64)** to succeed; its last job refreshes the rolling `termux-wheelhouse-latest` release with the new wheelhouse.
+2. Run this single command in Termux — the repository is public, so no GitHub account or token is needed; the installer streams straight into `sh`, leaving no file behind:
 
    ```sh
-   gh api -H 'Accept: application/vnd.github.raw' 'repos/mymymydevproject/free-claude-code-termux/contents/scripts/termux/install.sh?ref=termux' | sh
+   curl -fsSL https://raw.githubusercontent.com/mymymydevproject/free-claude-code-termux/termux/scripts/termux/install.sh | sh
    ```
 
    Alternatively, clone the repository and run `sh scripts/termux/install.sh` manually.
 
-The installer refuses to use an artifact built from an older commit. It verifies wheel checksums, installs into a versioned virtual environment, and only then updates the `current` pointer.
+The installer refuses a build whose commit is not an ancestor of the current branch tip. It verifies wheel checksums, installs into a versioned virtual environment, and only then updates the `current` pointer.
 
 ## GitHub Copilot OAuth
 
@@ -41,9 +40,9 @@ The upstream project remains AGPL-3.0-only. This Termux profile does not change 
 The installer puts a Termux-native `fcc-update` in `$PREFIX/bin` (the desktop
 profile's uv-based updater is replaced inside the venv by a copy fetched from
 this repo at install time — `scripts/termux/fcc-update` is the single source).
-It checks the newest *successful* wheelhouse build at most once every 12 h
-(`FCC_TERMUX_UPDATE_INTERVAL_HOURS`) and delegates the install to `install.sh`
-above, so stale artifacts are never used:
+It checks the rolling `termux-wheelhouse-latest` release at most once every
+12 h (`FCC_TERMUX_UPDATE_INTERVAL_HOURS`) and delegates the install to
+`install.sh` above, so stale builds are never used:
 
 ```sh
 fcc-update               # check (12 h interval) and install if newer
@@ -51,9 +50,9 @@ fcc-update --check       # report only (exit 1 = update available)
 fcc-update --update-now  # force a check + install now
 ```
 
-GitHub Actions artifacts expire after 30 days. If the newest successful build
-is older than that (quiet repository), trigger **Build Termux wheelhouse**
-manually (Actions → Run workflow) before installing or updating.
+Releases do not expire, so the 30-day Actions artifact retention no longer
+matters for installs or updates; versioned releases stay as permanent
+snapshots.
 
 After updating, restart `fcc-server`; the running process keeps the old code.
 

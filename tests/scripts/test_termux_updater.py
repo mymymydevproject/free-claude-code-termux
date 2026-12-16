@@ -1,5 +1,6 @@
 """Termux updater packaging checks (no device or network required)."""
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,8 +13,25 @@ UNINSTALL = ROOT / "scripts" / "termux" / "uninstall.sh"
 
 def test_installer_fetches_the_standalone_updater() -> None:
     text = INSTALL.read_text(encoding="utf-8")
-    assert "contents/scripts/termux/fcc-update?ref=$run_sha" in text
+    assert "raw.githubusercontent.com/$REPOSITORY/$run_sha/scripts/termux/fcc-update" in text
     assert "FCCUPDATE_EOF" not in text
+
+
+def test_scripts_need_no_github_cli() -> None:
+    # The repo is public: install and update must work with plain curl,
+    # with no GitHub account, token, or CLI on the phone.
+    pattern = re.compile(r"(^|\W)gh(\W|$)")
+    for script in (INSTALL, UPDATER):
+        text = script.read_text(encoding="utf-8")
+        match = pattern.search(text)
+        assert match is None, f"{script.name}: standalone 'gh' token near offset {match.start() if match else -1}"
+
+
+def test_installer_discovers_builds_through_the_rolling_release() -> None:
+    text = INSTALL.read_text(encoding="utf-8")
+    assert 'RELEASE="termux-wheelhouse-latest"' in text
+    assert "$API/releases/tags/$RELEASE" in text
+    assert "browser_download_url" in text
 
 
 def test_updater_does_not_use_desktop_uv_flow() -> None:
@@ -23,13 +41,14 @@ def test_updater_does_not_use_desktop_uv_flow() -> None:
     assert "FCC_TERMUX_UPDATE_INTERVAL_HOURS" in text
 
 
-def test_updater_tracks_successful_builds_not_the_branch_tip() -> None:
+def test_updater_tracks_published_builds_not_the_branch_tip() -> None:
     # Comparing against the branch tip announces "updates" for docs-only
-    # commits or failed builds, then installs the same build forever.
+    # commits or failed builds, then installs the same build forever. The
+    # rolling release exists only when a build succeeded and was published.
     text = UPDATER.read_text(encoding="utf-8")
-    assert "gh run list" in text
-    assert "--status success" in text
-    assert 'gh api "repos/$REPOSITORY/commits/$BRANCH"' not in text
+    assert 'RELEASE="termux-wheelhouse-latest"' in text
+    assert "releases/tags/$RELEASE" in text
+    assert "gh run list" not in text
 
 
 def test_installer_pins_python_to_the_built_version() -> None:

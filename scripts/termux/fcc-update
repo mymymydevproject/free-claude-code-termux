@@ -8,18 +8,19 @@
 #   fcc-update --status     Same report as --check, always exits 0.
 #
 # The default interval is 12 h (FCC_TERMUX_UPDATE_INTERVAL_HOURS). "Newer"
-# means the newest *successful* wheelhouse build, not the branch tip: a
-# docs-only commit or a failed build produces nothing installable, and
-# comparing against the tip would announce updates that install the same
-# build forever. The actual install is delegated to scripts/termux/install.sh
-# at the tip of the branch, which re-validates the wheelhouse, smoke-tests it,
-# and only then flips the `current` symlink. This script never installs from a
-# stale artifact.
+# means the newest *published* wheelhouse build: the rolling
+# termux-wheelhouse-latest release, which the workflow refreshes on every
+# successful build. A docs-only commit or a failed build produces no release,
+# so this never announces an update that installs the same build forever.
+# The actual install is delegated to scripts/termux/install.sh at the tip of
+# the branch, which re-validates the wheelhouse, smoke-tests it, and only then
+# flips the `current` symlink. The repo is public: plain curl, no GitHub
+# account or token needed.
 set -eu
 
 REPOSITORY="${FCC_TERMUX_REPO:-mymymydevproject/free-claude-code-termux}"
 BRANCH="${FCC_TERMUX_BRANCH:-termux}"
-WORKFLOW="build-termux-wheelhouse.yml"
+RELEASE="termux-wheelhouse-latest"
 INSTALL_ROOT="${FCC_TERMUX_INSTALL_ROOT:-$HOME/.fcc/termux}"
 INTERVAL_HOURS="${FCC_TERMUX_UPDATE_INTERVAL_HOURS:-12}"
 STAMP_FILE="$INSTALL_ROOT/.last-update-check"
@@ -44,8 +45,6 @@ esac
 
 fail() { printf 'fcc-update: %s\n' "$*" >&2; exit 1; }
 
-command -v gh >/dev/null 2>&1 || fail 'gh CLI not found; run: pkg install gh && gh auth login'
-
 installed_sha() {
     # Older installs left an empty marker file; the venv dir name is the sha.
     if [ -s "$INSTALL_ROOT/current/.fcc-installed" ]; then
@@ -58,10 +57,11 @@ installed_sha() {
 }
 
 latest_sha() {
-    # headSha of the newest successful wheelhouse run = newest installable build.
-    gh run list --repo "$REPOSITORY" --workflow "$WORKFLOW" --branch "$BRANCH" \
-        --status success --limit 1 --json headSha --jq '.[0].headSha // empty' \
-        2>/dev/null || return 1
+    # The rolling release records its build commit in target_commitish; the
+    # workflow recreates it on every successful build.
+    curl -fsSL "https://api.github.com/repos/$REPOSITORY/releases/tags/$RELEASE" 2>/dev/null \
+        | python -c 'import json,sys; print(json.load(sys.stdin).get("target_commitish",""))' \
+        || return 1
 }
 
 stamp_age_hours() {
@@ -91,8 +91,8 @@ if [ "$MODE" = update ] && [ "$FORCE" = 0 ]; then
 fi
 
 printf 'fcc-update: checking %s (%s) ...\n' "$REPOSITORY" "$BRANCH"
-new_sha=$(latest_sha) || fail "could not read the latest successful wheelhouse build via gh (auth expired?)"
-[ -n "$new_sha" ] || fail 'no successful wheelhouse build exists yet; wait for the build workflow to finish'
+new_sha=$(latest_sha) || fail "could not read the '$RELEASE' release (network down? repo moved?)"
+[ -n "$new_sha" ] || fail "no published wheelhouse build exists yet; the '$RELEASE' release is empty or missing"
 touch_stamp
 
 if [ "$new_sha" = "$current_sha" ]; then
@@ -118,8 +118,7 @@ tmp_base=${TMPDIR:-$PREFIX/tmp}
 mkdir -p "$tmp_base"
 installer=$(mktemp "$tmp_base/fcc-install.XXXXXX")
 trap 'rm -f "$installer"' EXIT HUP INT TERM
-gh api -H 'Accept: application/vnd.github.raw' \
-    "repos/$REPOSITORY/contents/scripts/termux/install.sh?ref=$BRANCH" > "$installer" \
+curl -fsSL "https://raw.githubusercontent.com/$REPOSITORY/$BRANCH/scripts/termux/install.sh" > "$installer" \
     || fail 'could not download scripts/termux/install.sh'
 sh -n "$installer" || fail 'downloaded installer failed syntax check; aborting'
 printf 'fcc-update: installing %s ...\n' "$new_sha"

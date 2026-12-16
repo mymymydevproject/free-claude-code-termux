@@ -12,11 +12,6 @@ on:
       - src/**
       - third_party/android-pydantic-core-ci-tool/**
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: "Publish wheelhouse as a GitHub Release (permanent, replaces 30-day artifact)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -364,9 +359,8 @@ jobs:
           retention-days: 30
 
   publish-release:
-    name: Publish wheelhouse as GitHub Release
+    name: Publish wheelhouse as rolling GitHub Release
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -378,16 +372,20 @@ jobs:
           name: fcc-termux-wheelhouse-arm64-cp314
           path: wheelhouse
 
-      - name: Create or update the release for this commit
+      - name: Refresh the rolling termux-wheelhouse-latest release
+        # Public installs need an auth-free wheelhouse source: Actions artifact
+        # downloads require a token even on public repos, release assets do not.
+        # The installer and fcc-update discover builds through this fixed tag.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="termux-build-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          REPO="${{ github.repository }}"
+          TAG="termux-wheelhouse-latest"
           NOTES="Native Termux wheelhouse (Android ARM64, CPython 3.14.x) for commit ${GITHUB_SHA}. Verify with SHA256SUMS before installing."
-          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$TAG" wheelhouse/*.whl wheelhouse/requirements-termux.txt wheelhouse/manifest.json wheelhouse/SHA256SUMS --repo "${{ github.repository }}" --clobber
-          else
-            gh release create "$TAG" wheelhouse/*.whl wheelhouse/requirements-termux.txt wheelhouse/manifest.json wheelhouse/SHA256SUMS --repo "${{ github.repository }}" --title "Termux wheelhouse $TAG" --notes "$NOTES"
-          fi
-          echo "Published release $TAG" >> "$GITHUB_STEP_SUMMARY"
+          gh release delete "$TAG" --repo "$REPO" --cleanup-tag --yes >/dev/null 2>&1 || true
+          gh release create "$TAG" \
+              wheelhouse/*.whl wheelhouse/requirements-termux.txt wheelhouse/manifest.json wheelhouse/SHA256SUMS \
+              --repo "$REPO" --target "$GITHUB_SHA" \
+              --title "Termux wheelhouse (rolling)" --notes "$NOTES"
+          echo "Refreshed rolling release $TAG at ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"

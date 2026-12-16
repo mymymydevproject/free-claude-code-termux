@@ -41,17 +41,18 @@ Esse repo é o port pro Termux do [Free Claude Code](https://github.com/Alishahr
 - Termux pelo [F-Droid](https://f-droid.org/packages/com.termux/) ou [GitHub](https://github.com/termux/termux-app) — o da Play Store tá congelado
 - Aparelho Android ARM64, Android 7+ (API 24)
 - CPython **3.14.10** exato — o instalador confere a sua versão do Python antes de baixar qualquer coisa
-- [`gh`](https://cli.github.com/) instalado e logado uma vez (`gh auth login`): o repo é privado, então é o `gh` que busca o instalador e o artefato do wheelhouse
+
+Sem conta GitHub, token ou `gh`: o repo e as releases são públicos, e um `curl` simples faz tudo.
 
 ## Instalar
 
 Um comando só, no Termux:
 
 ```sh
-gh api -H 'Accept: application/vnd.github.raw' 'repos/mymymydevproject/free-claude-code-termux/contents/scripts/termux/install.sh?ref=termux' | sh
+curl -fsSL https://raw.githubusercontent.com/mymymydevproject/free-claude-code-termux/termux/scripts/termux/install.sh | sh
 ```
 
-Ele baixa o wheelhouse com checksum verificado do commit atual, instala num venv versionado em `~/.fcc/termux/venvs/` e só depois vira o symlink `current` — se a instalação cair no meio, a que já tava lá continua de pé.
+O instalador é servido direto pro `sh` (não sobra arquivo nenhum no disco), baixa o wheelhouse com checksum verificado da release rolante `termux-wheelhouse-latest`, instala num venv versionado em `~/.fcc/termux/venvs/` e só depois vira o symlink `current` — se a instalação cair no meio, a que já tava lá continua de pé.
 
 ## Usar
 
@@ -85,7 +86,7 @@ fcc-update --check       # só informa (exit 1 = tem update)
 fcc-update --update-now  # força a checagem + instalação agora
 ```
 
-O `fcc-update` segue o build mais recente de **sucesso** do wheelhouse, e ele não reinicia nada sozinho — depois de atualizar, reinicia o `fcc-server`. Artefato do Actions expira em 30 dias; as [releases](https://github.com/mymymydevproject/free-claude-code-termux/releases) são a cópia permanente. Se o último build com sucesso tá mais velho que isso, roda o workflow **Build Termux wheelhouse** na mão (Actions → Run workflow) antes de atualizar.
+O `fcc-update` segue a release rolante `termux-wheelhouse-latest`, que o CI atualiza a cada build com sucesso — aqui também não precisa de conta GitHub. Ele não reinicia nada sozinho: depois de atualizar, reinicia o `fcc-server`. Release não expira, e a [página de releases](https://github.com/mymymydevproject/free-claude-code-termux/releases) também guarda snapshots versionados (tipo a `v6.19.81a`) como cópias permanentes.
 
 ## Desinstalar
 

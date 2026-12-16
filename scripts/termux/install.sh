@@ -3,8 +3,10 @@ set -eu
 
 REPOSITORY="mymymydevproject/free-claude-code-termux"
 BRANCH="termux"
-WORKFLOW="build-termux-wheelhouse.yml"
-ARTIFACT="fcc-termux-wheelhouse-arm64-cp314"
+# Rolling release refreshed by the wheelhouse workflow on every successful
+# build; the repo is public, so curl needs no GitHub account or token.
+RELEASE="termux-wheelhouse-latest"
+API="https://api.github.com/repos/$REPOSITORY"
 COPILOT_CLI_VERSION="${FCC_COPILOT_CLI_VERSION:-1.0.83}"
 INSTALL_ROOT="$HOME/.fcc/termux"
 
@@ -21,7 +23,7 @@ esac
 
 command -v pkg >/dev/null 2>&1 || fail 'Termux pkg command was not found.'
 printf '\n== Preparing Termux packages ==\n'
-pkg install -y python python-cryptography python-rpds-py gh
+pkg install -y curl python python-cryptography python-rpds-py
 pkg install -y glibc-repo
 pkg install -y glibc-runner openssl-glibc gcc-libs-glibc
 if ! command -v npm >/dev/null 2>&1; then
@@ -33,27 +35,21 @@ case "$python_version" in
     3.14.*) ;;
     *) fail "FCC wheelhouse requires CPython 3.14.x (abi cp314); Termux currently has $python_version." ;;
 esac
-command -v gh >/dev/null 2>&1 || fail 'GitHub CLI (gh) is unavailable.'
+command -v curl >/dev/null 2>&1 || fail 'curl is unavailable.'
 command -v npm >/dev/null 2>&1 || fail 'npm is unavailable; install Termux nodejs-lts.'
 command -v grun >/dev/null 2>&1 || fail 'glibc-runner is unavailable.'
 
-if ! gh auth status -h github.com >/dev/null 2>&1; then
-    fail 'Authenticate GitHub CLI first with: gh auth login'
-fi
-
-printf '\n== Finding the matching successful Android build ==\n'
-run_id=$(gh run list \
-    --repo "$REPOSITORY" \
-    --workflow "$WORKFLOW" \
-    --branch "$BRANCH" \
-    --status success \
-    --limit 1 \
-    --json databaseId \
-    --jq '.[0].databaseId // empty')
-[ -n "$run_id" ] || fail 'No successful wheelhouse build exists yet. Wait for the GitHub Actions workflow to finish.'
-run_sha=$(gh run view "$run_id" --repo "$REPOSITORY" --json headSha --jq .headSha)
-branch_sha=$(gh api "repos/$REPOSITORY/commits/$BRANCH" --jq .sha)
-compare_json=$(gh api "repos/$REPOSITORY/compare/$run_sha...$branch_sha") || fail 'Could not verify whether the wheelhouse build is compatible with the current branch.'
+printf '\n== Finding the latest published wheelhouse build ==\n'
+release_json=$(curl -fsSL "$API/releases/tags/$RELEASE") \
+    || fail "No '$RELEASE' release exists yet. Wait for the wheelhouse workflow to finish (Actions → Build Termux wheelhouse), or run it manually."
+run_sha=$(printf '%s' "$release_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("target_commitish",""))')
+case "$run_sha" in
+    ''|*[!0-9a-f]*) fail "The '$RELEASE' release does not record a build commit (target_commitish: '$run_sha')." ;;
+esac
+[ "${#run_sha}" -eq 40 ] || fail "The '$RELEASE' release does not record a full build sha (got: '$run_sha')."
+branch_sha=$(curl -fsSL "$API/commits/$BRANCH" | python -c 'import json,sys; print(json.load(sys.stdin)["sha"])') \
+    || fail 'Could not read the current termux branch commit.'
+compare_json=$(curl -fsSL "$API/compare/$run_sha...$branch_sha") || fail 'Could not verify whether the wheelhouse build is compatible with the current branch.'
 compare_status=$(printf '%s' "$compare_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("status", ""))')
 case "$compare_status" in
     identical|ahead) ;;
@@ -83,10 +79,17 @@ trap cleanup EXIT HUP INT TERM
 wheelhouse="$work_dir/wheelhouse"
 mkdir -p "$wheelhouse"
 printf '\n== Downloading the prebuilt wheelhouse ==\n'
-gh run download "$run_id" \
-    --repo "$REPOSITORY" \
-    --name "$ARTIFACT" \
-    --dir "$wheelhouse"
+# Release asset downloads are direct (no API rate limit, no token needed).
+printf '%s' "$release_json" | python -c '
+import json, sys
+for asset in json.load(sys.stdin).get("assets", []):
+    print(asset["browser_download_url"])
+' > "$work_dir/assets.txt"
+[ -s "$work_dir/assets.txt" ] || fail "The '$RELEASE' release has no assets."
+while IFS= read -r asset_url; do
+    [ -n "$asset_url" ] || continue
+    curl -fsSL -o "$wheelhouse/${asset_url##*/}" "$asset_url" || fail "could not download $asset_url"
+done < "$work_dir/assets.txt"
 [ -f "$wheelhouse/manifest.json" ] || fail 'The build artifact is incomplete.'
 [ -f "$wheelhouse/requirements-termux.txt" ] || fail 'The runtime requirements file is missing.'
 [ -f "$wheelhouse/SHA256SUMS" ] || fail 'The wheel checksums are missing.'
@@ -190,8 +193,7 @@ mv -Tf "$tmp_link" "$INSTALL_ROOT/current" 2>/dev/null || ln -sfn "$venv" "$INST
 # Install the Termux updater shipped in this repo (single source of truth:
 # scripts/termux/fcc-update), replacing the desktop profile's uv-based one.
 # Pinned to the commit the wheelhouse was built from.
-gh api -H 'Accept: application/vnd.github.raw' \
-    "repos/$REPOSITORY/contents/scripts/termux/fcc-update?ref=$run_sha" \
+curl -fsSL "https://raw.githubusercontent.com/$REPOSITORY/$run_sha/scripts/termux/fcc-update" \
     > "$venv/bin/fcc-update.new" || fail 'could not download scripts/termux/fcc-update'
 sh -n "$venv/bin/fcc-update.new" || fail 'downloaded fcc-update failed syntax check'
 chmod 700 "$venv/bin/fcc-update.new"
