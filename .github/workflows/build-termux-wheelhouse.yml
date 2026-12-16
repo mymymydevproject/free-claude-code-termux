@@ -367,7 +367,7 @@ jobs:
       contents: write
     steps:
       - name: Download the wheelhouse artifact from this run
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: fcc-termux-wheelhouse-arm64-cp314
           path: wheelhouse
