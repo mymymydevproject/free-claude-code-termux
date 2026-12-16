@@ -80,15 +80,17 @@ wheelhouse="$work_dir/wheelhouse"
 mkdir -p "$wheelhouse"
 printf '\n== Downloading the prebuilt wheelhouse ==\n'
 # Release asset downloads are direct (no API rate limit, no token needed).
+# Save under the asset's raw name: browser_download_url percent-encodes the
+# "+" in wheel versions, which would break sha256sum -c and pip --find-links.
 printf '%s' "$release_json" | python -c '
 import json, sys
 for asset in json.load(sys.stdin).get("assets", []):
-    print(asset["browser_download_url"])
+    print(asset["name"], asset["browser_download_url"])
 ' > "$work_dir/assets.txt"
 [ -s "$work_dir/assets.txt" ] || fail "The '$RELEASE' release has no assets."
-while IFS= read -r asset_url; do
-    [ -n "$asset_url" ] || continue
-    curl -fsSL -o "$wheelhouse/${asset_url##*/}" "$asset_url" || fail "could not download $asset_url"
+while read -r asset_name asset_url; do
+    [ -n "$asset_name" ] || continue
+    curl -fsSL -o "$wheelhouse/$asset_name" "$asset_url" || fail "could not download $asset_name"
 done < "$work_dir/assets.txt"
 [ -f "$wheelhouse/manifest.json" ] || fail 'The build artifact is incomplete.'
 [ -f "$wheelhouse/requirements-termux.txt" ] || fail 'The runtime requirements file is missing.'

@@ -32,6 +32,9 @@ def test_installer_discovers_builds_through_the_rolling_release() -> None:
     assert 'RELEASE="termux-wheelhouse-latest"' in text
     assert "$API/releases/tags/$RELEASE" in text
     assert "browser_download_url" in text
+    # Asset names carry "+" that browser_download_url encodes as %2B; saving
+    # under the raw name keeps sha256sum -c and pip --find-links happy.
+    assert 'asset["name"]' in text
 
 
 def test_updater_does_not_use_desktop_uv_flow() -> None:
