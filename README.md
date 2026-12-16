@@ -89,6 +89,7 @@ Run [`scripts/termux/uninstall.sh`](scripts/termux/README.md#uninstall); add `--
 ## More
 
 - [Installer guide, Copilot OAuth, dependency profile](scripts/termux/README.md)
+- [How the port works, for devs](docs/how-it-works.md) · [versão em português](docs/how-it-works.pt-BR.md)
 - [Upstream project](https://github.com/Alishahryar1/free-claude-code) · [Releases](https://github.com/mymymydevproject/free-claude-code-termux/releases) (wheelhouse assets)
 
 ## License
