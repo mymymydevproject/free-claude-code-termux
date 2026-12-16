@@ -24,7 +24,10 @@
 > [!IMPORTANT]
 > O FCC é um roteador de modelos: pra codar de verdade, tu precisa de um agente
 > de código de verdade no aparelho — [Claude Code](https://github.com/ferrumclaudepilgrim/claude-code-android),
-> OpenCode, Codex e cia. No Android, dá preferência pros agentes que têm port pra Android.
+> [OpenCode](https://github.com/GeneralKaos666/opencode-android), Codex (`pkg install codex`)
+> e cia. No Android, dá preferência pros agentes que têm port pra Android.
+>
+> <sub>Esses repos são só sugestões — qualquer port deve funcionar.</sub>
 
 Esse repo é o port pro Termux do [Free Claude Code](https://github.com/Alishahryar1/free-claude-code), sincronizado automático com o upstream a cada 12 h. O celular só instala wheel pronta: as dependências nativas (pydantic-core, jiter, audioop-lts) são compiladas no CI pra `android_24_arm64_v8a` / CPython 3.14. Nada compila no aparelho.
 
