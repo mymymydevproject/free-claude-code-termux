@@ -21,6 +21,11 @@
   <em>Independent open-source project. Not affiliated with or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic.</em>
 </p>
 
+> [!IMPORTANT]
+> FCC is a model router: to actually code, you need a real coding agent on the
+> device — [Claude Code](https://github.com/ferrumclaudepilgrim/claude-code-android),
+> OpenCode, Codex, and others. On Android, prefer agents that have an Android port.
+
 This repository is the Termux/Android port of [Free Claude Code](https://github.com/Alishahryar1/free-claude-code), auto-synced with upstream every 12 hours. The phone only installs prebuilt wheels: native dependencies (pydantic-core, jiter, audioop-lts) are compiled in CI for `android_24_arm64_v8a` / CPython 3.14. Nothing is compiled on the device.
 
 ## Requirements
