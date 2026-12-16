@@ -57,6 +57,21 @@ fcc-claude        # or fcc-codex, fcc-opencode, ... (any supported agent)
 
 Add your provider keys in **Admin UI → Providers**, pick a model, click **Apply**. Voice notes are not available in the Termux profile (no Riva/gRPC on Android).
 
+## Telegram bot
+
+Run coding tasks from Telegram: the bot relays your messages to FCC and runs
+them in the directory you allow.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
+2. Get your numeric user ID from [@userinfobot](https://t.me/userinfobot).
+3. In the Admin UI, open **Messaging**, set **Messaging Platform** to **telegram**,
+   and enter the bot token, your user ID, and an absolute **Allowed Directory**.
+   The bot ignores everyone until the user ID is set.
+4. Click **Apply**, and restart `fcc-server` if it asks.
+
+Chat commands: `/stats` (session state), `/stop` (cancel all work — reply to a
+single message to cancel just that request), `/clear` (clear conversations).
+
 ## Update
 
 ```sh

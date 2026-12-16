@@ -57,6 +57,21 @@ fcc-claude        # ou fcc-codex, fcc-opencode, ... (qualquer agente suportado)
 
 Adiciona as chaves do provider no **Admin UI → Providers**, escolhe o modelo e clica em **Apply**. Nota de áudio não rola no perfil Termux (sem Riva/gRPC no Android).
 
+## Bot do Telegram
+
+Manda tarefa de código pelo Telegram: o bot repassa tuas mensagens pro FCC e
+roda no diretório que você liberar.
+
+1. Cria um bot com o [@BotFather](https://t.me/BotFather) e copia o token dele.
+2. Pega teu ID numérico de usuário com o [@userinfobot](https://t.me/userinfobot).
+3. No Admin UI, abre **Messaging**, põe **Messaging Platform** em **telegram** e
+   preenche o token do bot, teu user ID e um **Allowed Directory** (caminho absoluto).
+   O bot ignora todo mundo até o user ID estar preenchido.
+4. Clica em **Apply** e reinicia o `fcc-server` se ele pedir.
+
+Comandos no chat: `/stats` (estado da sessão), `/stop` (cancela todo o trabalho —
+respondendo uma mensagem específica, cancela só ela) e `/clear` (limpa conversas).
+
 ## Atualizar
 
 ```sh
