@@ -4,7 +4,6 @@ Every other module (wheel tagging, sysconfigdata generation, Termux
 package fetching, maturin invocation, smoke testing) reads from this
 table instead of re-deriving architecture-specific values inline.
 """
-from __future__ import annotations
 
 from dataclasses import dataclass
 

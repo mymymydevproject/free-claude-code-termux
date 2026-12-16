@@ -5,7 +5,6 @@ reimplemented here because we need to compute the tag for an arbitrary
 *target* arch/API level on a plain Linux CI host — `packaging.tags` can
 only describe the machine it's currently running on.
 """
-from __future__ import annotations
 
 import re
 

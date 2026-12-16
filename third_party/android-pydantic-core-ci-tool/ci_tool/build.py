@@ -5,7 +5,6 @@ All architecture-specific values are read from `arches.py`; this module
 combines them with build-time parameters (API level, lib dir) and wires
 the result into the environment maturin/cargo/pyo3-build-config expect.
 """
-from __future__ import annotations
 
 import os
 import shutil

@@ -2,7 +2,6 @@
 cell. Invoked from the workflow YAML, which stays a dumb wrapper around
 tested Python.
 """
-from __future__ import annotations
 
 import argparse
 import json

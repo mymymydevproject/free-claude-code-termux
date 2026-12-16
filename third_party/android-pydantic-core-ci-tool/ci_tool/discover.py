@@ -7,7 +7,6 @@ assumption that all architectures track the same Python version in
 lockstep, since Termux builds `python` from one source package across
 its supported architectures.
 """
-from __future__ import annotations
 
 from .arches import Arch
 from .termux import fetch_index, latest_for_arch, list_available_versions, major_minor

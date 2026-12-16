@@ -15,7 +15,6 @@ substituting a mismatched library (see `matching_for_arch_and_version`).
 served, so the build matrix can be driven by that instead of a hardcoded
 guess.
 """
-from __future__ import annotations
 
 import re
 import subprocess

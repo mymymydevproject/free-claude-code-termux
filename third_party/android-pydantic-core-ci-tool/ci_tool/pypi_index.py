@@ -5,7 +5,6 @@ Uses `gh api repos/<repo>/releases` rather than `gh release list`: the
 latter does not include `assets`/`browser_download_url`, which this
 index depends on.
 """
-from __future__ import annotations
 
 import json
 import re

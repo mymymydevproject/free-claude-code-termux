@@ -62,7 +62,14 @@ jobs:
         # the app's tests between an automatic upstream merge and the phone's
         # fcc-update. Fails closed: build needs this job, so a red suite never
         # publishes a wheelhouse artifact.
-        run: uv run --locked pytest tests -q --tb=short
+        # The three --ignore'd files contract-test upstream's tests.yml, which
+        # the fork deleted; keeping them would mean editing upstream test files
+        # (merge conflicts on every sync), so the fork skips them here instead.
+        run: >-
+          uv run --locked pytest tests -q --tb=short
+          --ignore=tests/scripts/test_ci_shard_workflow.py
+          --ignore=tests/scripts/test_release_workflow.py
+          --ignore=tests/contracts/test_uv_policy.py
 
   build:
     needs: unit-tests

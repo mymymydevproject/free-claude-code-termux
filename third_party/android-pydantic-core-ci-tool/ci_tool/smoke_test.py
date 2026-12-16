@@ -31,7 +31,6 @@ is no longer installable by the time the smoke test runs, that is a SKIP
 (exit code 77), not a failure — a known, explicit coverage gap rather
 than a false pass or an unrelated CI failure.
 """
-from __future__ import annotations
 
 import shlex
 import subprocess

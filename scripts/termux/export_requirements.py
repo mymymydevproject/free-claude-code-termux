@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Export the locked runtime dependency set for CPython on Termux/Android."""
-from __future__ import annotations
 
 import subprocess
 import sys

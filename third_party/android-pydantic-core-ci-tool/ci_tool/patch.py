@@ -6,7 +6,6 @@ RPATH has two entries:
      extension in a flat directory (e.g. python-for-android/Kivy, Flet).
   2. The real Termux prefix — where Termux actually installs libpython.
 """
-from __future__ import annotations
 
 import re
 import shutil

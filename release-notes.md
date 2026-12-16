@@ -14,6 +14,7 @@ A versão do pacote é `6.19.81a0` (PEP 440: o sufixo `a` vira pré-release `a0`
 - Checagem de frescor do wheelhouse recusa quando a API de compare do GitHub trunca a lista de arquivos (~300)
 - Sync automático: issue de conflito deixa de abrir uma nova a cada 12 h enquanto o mesmo conflito persistir
 - CI agora busca as tags (`fetch-depth: 0`) para o hatch-vcs embutir a versão certa na wheel
+- Gate de testes verde: removido `from __future__ import annotations` dos 14 arquivos do fork (proibido pela política de supressões do próprio repo via `ci.sh`, e redundante no 3.14) e ignorados no gate os 3 testes que contract-testavam o `tests.yml` que o fork deletou
 
 ## Instalação
 Baixe os assets desta release (ou o artefato do workflow `build-termux-wheelhouse.yml`) e rode `scripts/termux/install.sh`, ou use `fcc-update --update-now` num aparelho já instalado. Verifique com `SHA256SUMS` antes de instalar. Artefatos do Actions expiram em 30 dias — os assets desta release são a cópia permanente.

@@ -5,7 +5,6 @@ pydantic-core itself are linked, never duplicated. What this module owns
 is build provenance — exact Termux `python` package, NDK, API level —
 since that is unique to this repo and explains any runtime differences.
 """
-from __future__ import annotations
 
 from dataclasses import dataclass, field
 

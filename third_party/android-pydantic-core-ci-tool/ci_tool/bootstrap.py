@@ -17,7 +17,6 @@ never mentions it) — so overlaying the `python` .deb from termux.py on
 top of an extracted bootstrap in smoke_test.py cannot collide with a
 bootstrap-provided python installation; there isn't one.
 """
-from __future__ import annotations
 
 import re
 from dataclasses import dataclass

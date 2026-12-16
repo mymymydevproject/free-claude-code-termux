@@ -6,7 +6,6 @@ metadata/tag decisions) and pyo3-build-config's
 one real file for both avoids maturin and the actual `cargo build`
 disagreeing about the target Python's version/ABI.
 """
-from __future__ import annotations
 
 from pathlib import Path
 

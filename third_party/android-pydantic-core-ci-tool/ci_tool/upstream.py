@@ -22,7 +22,6 @@ commit by walking pydantic-core/Cargo.toml's own commit history and
 reading its content at each commit — the only approach that doesn't
 depend on guessing a naming convention.
 """
-from __future__ import annotations
 
 import base64
 import json
