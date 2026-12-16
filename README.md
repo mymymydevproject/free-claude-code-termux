@@ -22,7 +22,7 @@
 </p>
 
 > [!NOTE]
-> This port was entirely vibe-coded! I built it because FCC had no Android port
+> This port was entirely vibe-coded!!!!!!!!!! I built it because FCC had no Android port
 > and I needed one — but if you run into any problem or bug,
 > [open an issue](https://github.com/mymymydevproject/free-claude-code-termux/issues).
 

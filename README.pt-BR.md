@@ -22,7 +22,7 @@
 </p>
 
 > [!NOTE]
-> Esse port foi inteiramente vibe-coded! Codei ele porque o FCC não tinha port
+> Esse port foi inteiramente vibe-coded!!!!!!!!!! Codei ele porque o FCC não tinha port
 > pra Android e eu tava precisando — mas se você tiver qualquer problema ou bug,
 > [abre uma issue](https://github.com/mymymydevproject/free-claude-code-termux/issues).
 
