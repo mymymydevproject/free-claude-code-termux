@@ -38,7 +38,7 @@ Esse repo é o port pro Termux do [Free Claude Code](https://github.com/Alishahr
 
 ## O que precisa
 
-- Termux pelo [F-Droid](https://f-droid.org/packages/com.termux/) ou [GitHub](https://github.com/termux/termux-app)
+- Termux pelo [F-Droid](https://f-droid.org/packages/com.termux/) ou [GitHub](https://github.com/termux/termux-app) — o da Play Store tá congelado
 - Aparelho Android ARM64, Android 7+ (API 24)
 - CPython **3.14.10** exato — o instalador confere a sua versão do Python antes de baixar qualquer coisa
 - [`gh`](https://cli.github.com/) instalado e logado uma vez (`gh auth login`): o repo é privado, então é o `gh` que busca o instalador e o artefato do wheelhouse

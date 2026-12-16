@@ -38,7 +38,7 @@ This repository is the Termux/Android port of [Free Claude Code](https://github.
 
 ## Requirements
 
-- Termux via [F-Droid](https://f-droid.org/packages/com.termux/) or [GitHub](https://github.com/termux/termux-app)
+- Termux via [F-Droid](https://f-droid.org/packages/com.termux/) or [GitHub](https://github.com/termux/termux-app) — the Play Store build is frozen
 - Android ARM64 device, Android 7+ (API 24)
 - CPython **3.14.10**, exact match — the installer checks your Python version before downloading anything
 - [`gh`](https://cli.github.com/) installed and authenticated once (`gh auth login`): the repository is private, so `gh` fetches both the installer and the wheelhouse artifact
