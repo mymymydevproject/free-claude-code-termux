@@ -11,8 +11,26 @@ COPILOT_CLI_VERSION="${FCC_COPILOT_CLI_VERSION:-1.0.83}"
 INSTALL_ROOT="$HOME/.fcc/termux"
 
 fail() {
-    printf 'FCC Termux installer: %s\n' "$*" >&2
+    printf '%sFCC Termux installer: %s%s\n' "$RED" "$*" "$RESET" >&2
     exit 1
+}
+
+# ANSI colors on a terminal; plain when piped or redirected so logs stay clean.
+if [ -t 1 ]; then
+    BOLD=$(printf '\033[1m'); RESET=$(printf '\033[0m')
+    RED=$(printf '\033[31m'); GREEN=$(printf '\033[32m'); CYAN=$(printf '\033[36m')
+else
+    BOLD=''; RESET=''; RED=''; GREEN=''; CYAN=''
+fi
+section() { printf '\n%s%s== %s ==%s\n' "$BOLD" "$CYAN" "$1" "$RESET"; }
+show_banner() {
+    printf '\n%s\n' "${CYAN}${BOLD}  █████ █████ █████
+  █     █     █
+  ████  █     █
+  █     █     █
+  █     █████ █████${RESET}"
+    printf '  %sFree Claude Code%s · %sTermux / Android%s\n' "$BOLD" "$RESET" "$CYAN" "$RESET"
+    printf '  native port · prebuilt wheelhouse installer\n'
 }
 
 [ "${PREFIX:-}" != "" ] || fail 'Run this script inside Termux.'
@@ -22,7 +40,8 @@ case "$PREFIX" in
 esac
 
 command -v pkg >/dev/null 2>&1 || fail 'Termux pkg command was not found.'
-printf '\n== Preparing Termux packages ==\n'
+show_banner
+section 'Preparing Termux packages'
 pkg install -y curl python python-cryptography python-rpds-py
 pkg install -y glibc-repo
 pkg install -y glibc-runner openssl-glibc gcc-libs-glibc
@@ -39,7 +58,7 @@ command -v curl >/dev/null 2>&1 || fail 'curl is unavailable.'
 command -v npm >/dev/null 2>&1 || fail 'npm is unavailable; install Termux nodejs-lts.'
 command -v grun >/dev/null 2>&1 || fail 'glibc-runner is unavailable.'
 
-printf '\n== Finding the latest published wheelhouse build ==\n'
+section 'Finding the latest published wheelhouse build'
 release_json=$(curl -fsSL "$API/releases/tags/$RELEASE") \
     || fail "No '$RELEASE' release exists yet. Wait for the wheelhouse workflow to finish (Actions → Build Termux wheelhouse), or run it manually."
 run_sha=$(printf '%s' "$release_json" | python -c 'import json,sys; print(json.load(sys.stdin).get("target_commitish",""))')
@@ -78,7 +97,7 @@ cleanup() { rm -rf "$work_dir"; }
 trap cleanup EXIT HUP INT TERM
 wheelhouse="$work_dir/wheelhouse"
 mkdir -p "$wheelhouse"
-printf '\n== Downloading the prebuilt wheelhouse ==\n'
+section 'Downloading the prebuilt wheelhouse'
 # Release asset downloads are direct (no API rate limit, no token needed).
 # Save under the asset's raw name: browser_download_url percent-encodes the
 # "+" in wheel versions, which would break sha256sum -c and pip --find-links.
@@ -88,14 +107,19 @@ for asset in json.load(sys.stdin).get("assets", []):
     print(asset["name"], asset["browser_download_url"])
 ' > "$work_dir/assets.txt"
 [ -s "$work_dir/assets.txt" ] || fail "The '$RELEASE' release has no assets."
+asset_total=$(grep -c . "$work_dir/assets.txt" || true)
+asset_index=0
 while read -r asset_name asset_url; do
     [ -n "$asset_name" ] || continue
+    asset_index=$((asset_index + 1))
+    printf '[%s/%s] %s\n' "$asset_index" "$asset_total" "$asset_name"
     curl -fsSL -o "$wheelhouse/$asset_name" "$asset_url" || fail "could not download $asset_name"
 done < "$work_dir/assets.txt"
 [ -f "$wheelhouse/manifest.json" ] || fail 'The build artifact is incomplete.'
 [ -f "$wheelhouse/requirements-termux.txt" ] || fail 'The runtime requirements file is missing.'
 [ -f "$wheelhouse/SHA256SUMS" ] || fail 'The wheel checksums are missing.'
-(cd "$wheelhouse" && sha256sum -c SHA256SUMS)
+(cd "$wheelhouse" && sha256sum -c SHA256SUMS) \
+    || fail 'checksum verification failed: a downloaded asset is corrupted or the release was tampered with; re-run the installer, and if it keeps happening, open an issue'
 python - "$wheelhouse/manifest.json" "$run_sha" <<'PYMANIFEST'
 import json, platform, sys
 manifest = json.load(open(sys.argv[1]))
@@ -117,7 +141,7 @@ if built_for != have:
     )
 PYMANIFEST
 
-printf '\n== Installing FCC into an isolated environment ==\n'
+section 'Installing FCC into an isolated environment'
 mkdir -p "$INSTALL_ROOT/venvs"
 venv="$INSTALL_ROOT/venvs/$run_sha"
 if [ ! -f "$venv/.fcc-installed" ]; then
@@ -158,7 +182,7 @@ PY
 "$venv/bin/fcc-doctor" --help >/dev/null
 printf '%s\n' "$run_sha" > "$venv/.fcc-installed"
 
-printf '\n== Installing the official Copilot CLI runtime ==\n'
+section 'Installing the official Copilot CLI runtime'
 copilot_prefix="$INSTALL_ROOT/copilot-cli"
 mkdir -p "$copilot_prefix"
 if [ ! -f "$copilot_prefix/package.json" ]; then
@@ -218,11 +242,11 @@ for candidate in $(ls -td "$INSTALL_ROOT"/venvs/* 2>/dev/null); do
     fi
 done
 
-printf '\nFCC Termux installation completed.\n'
-printf 'Start the server: fcc-server\n'
-printf 'Diagnostics:      fcc-doctor\n'
-printf 'Update phone:       fcc-update\n'
-printf 'Admin UI:         http://127.0.0.1:8082\n'
-printf 'GitHub Copilot:   Admin UI → Providers → OAuth providers → GitHub Copilot → Connect\n'
-printf 'Device-code login is completed in the Admin UI; this installer does not sign in to your GitHub account.\n'
-printf 'Installed build:  %s\n' "$run_sha"
+printf '\n%sFCC Termux installation completed.%s\n' "${GREEN}${BOLD}" "$RESET"
+printf '%-18s%s\n' 'Start the server:' 'fcc-server'
+printf '%-18s%s\n' 'Diagnostics:' 'fcc-doctor'
+printf '%-18s%s\n' 'Update:' 'fcc-update'
+printf '%-18s%s\n' 'Admin UI:' 'http://127.0.0.1:8082'
+printf '%-18s%s\n' 'GitHub Copilot:' 'Admin UI → Providers → OAuth providers → GitHub Copilot → Connect'
+printf '%-18s%s\n' 'Installed build:' "$run_sha"
+printf '\nDevice-code login is completed in the Admin UI; this installer does not sign in to your GitHub account.\n'

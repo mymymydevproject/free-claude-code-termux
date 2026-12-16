@@ -383,12 +383,21 @@ jobs:
           REPO="${{ github.repository }}"
           TAG="termux-wheelhouse-latest"
           NOTES="Native Termux wheelhouse (Android ARM64, CPython 3.14.x) for commit ${GITHUB_SHA}. Verify with SHA256SUMS before installing."
-          gh release delete "$TAG" --repo "$REPO" --cleanup-tag --yes >/dev/null 2>&1 || true
           # --prerelease keeps the rolling build off the repo's "Latest" badge so
           # the versioned releases stay in charge; the installer discovers it via
           # releases/tags/$TAG, which serves prereleases fine.
-          gh release create "$TAG" \
-              wheelhouse/*.whl wheelhouse/requirements-termux.txt wheelhouse/manifest.json wheelhouse/SHA256SUMS \
-              --repo "$REPO" --target "$GITHUB_SHA" --prerelease \
-              --title "Termux wheelhouse (rolling)" --notes "$NOTES"
-          echo "Refreshed rolling release $TAG at ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
+          # Retry: a transient API blip between delete and create once left the
+          # public repo with no wheelhouse release until the next build.
+          ASSETS=(wheelhouse/*.whl wheelhouse/requirements-termux.txt wheelhouse/manifest.json wheelhouse/SHA256SUMS)
+          for attempt in 1 2 3; do
+              gh release delete "$TAG" --repo "$REPO" --cleanup-tag --yes >/dev/null 2>&1 || true
+              if gh release create "$TAG" "${ASSETS[@]}" \
+                  --repo "$REPO" --target "$GITHUB_SHA" --prerelease \
+                  --title "Termux wheelhouse (rolling)" --notes "$NOTES"; then
+                  echo "Refreshed rolling release $TAG at ${GITHUB_SHA} (attempt ${attempt})." >> "$GITHUB_STEP_SUMMARY"
+                  exit 0
+              fi
+              [ "$attempt" -lt 3 ] || { echo "Publish failed after 3 attempts." >&2; exit 1; }
+              echo "Publish attempt ${attempt} failed; retrying in 15s..." >&2
+              sleep 15
+          done
