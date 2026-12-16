@@ -21,6 +21,11 @@
   <em>Projeto open-source independente. Sem afiliação ou endosso da Anthropic. Claude e Claude Code são marcas da Anthropic.</em>
 </p>
 
+> [!NOTE]
+> Esse port foi inteiramente vibe-coded! Codei ele porque o FCC não tinha port
+> pra Android e eu tava precisando — mas se você tiver qualquer problema ou bug,
+> [abre uma issue](https://github.com/mymymydevproject/free-claude-code-termux/issues).
+
 > [!IMPORTANT]
 > O FCC é um roteador de modelos: pra codar de verdade, tu precisa de um agente
 > de código de verdade no aparelho — [Claude Code](https://github.com/ferrumclaudepilgrim/claude-code-android),
