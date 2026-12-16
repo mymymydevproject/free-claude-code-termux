@@ -26,9 +26,9 @@ if command -v curl >/dev/null 2>&1; then
     }
 fi
 
-for name in fcc-server fcc-doctor fcc-update copilot; do
-    rm -f "$PREFIX/bin/$name"
-done
+# Glob, not a fixed list: every agent launcher gets a wrapper now, and older
+# installs exposed only some of them; remove whatever is there.
+rm -f "$PREFIX"/bin/fcc-* "$PREFIX/bin/copilot"
 
 if [ -d "$INSTALL_ROOT" ]; then
     rm -rf "$INSTALL_ROOT/venvs" "$INSTALL_ROOT/copilot-cli" \

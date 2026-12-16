@@ -75,3 +75,13 @@ def test_installer_flips_current_atomically_and_prunes() -> None:
     text = INSTALL.read_text(encoding="utf-8")
     assert 'mv -Tf "$tmp_link" "$INSTALL_ROOT/current"' in text
     assert "Prune superseded venvs" in text
+
+
+def test_installer_exposes_every_agent_launcher_on_path() -> None:
+    # The README tells users to run fcc-claude / fcc-codex / ... directly;
+    # wrappers must cover every launcher the wheel ships, not a fixed list,
+    # and uninstall must remove whatever wrappers exist.
+    text = INSTALL.read_text(encoding="utf-8")
+    assert '"$venv"/bin/fcc-*' in text
+    uninstall = UNINSTALL.read_text(encoding="utf-8")
+    assert '"$PREFIX"/bin/fcc-*' in uninstall

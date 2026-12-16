@@ -225,7 +225,13 @@ sh -n "$venv/bin/fcc-update.new" || fail 'downloaded fcc-update failed syntax ch
 chmod 700 "$venv/bin/fcc-update.new"
 mv -f "$venv/bin/fcc-update.new" "$venv/bin/fcc-update"
 
-for command_name in fcc-server fcc-doctor fcc-update; do
+# Expose every launcher the wheel ships (fcc-claude, fcc-codex, ...) on PATH:
+# the README tells users to run them directly. Looping over the venv's bin
+# keeps launchers added upstream covered without editing this script.
+for command_path in "$venv"/bin/fcc-*; do
+    [ -f "$command_path" ] && [ -x "$command_path" ] || continue
+    command_name=${command_path##*/}
+    case "$command_name" in *.cmd) continue ;; esac
     cat > "$PREFIX/bin/$command_name" <<EOF
 #!/data/data/com.termux/files/usr/bin/sh
 exec "$INSTALL_ROOT/current/bin/$command_name" "\$@"
@@ -246,6 +252,7 @@ printf '\n%sFCC Termux installation completed.%s\n' "${GREEN}${BOLD}" "$RESET"
 printf '%-18s%s\n' 'Start the server:' 'fcc-server'
 printf '%-18s%s\n' 'Diagnostics:' 'fcc-doctor'
 printf '%-18s%s\n' 'Update:' 'fcc-update'
+printf '%-18s%s\n' 'Coding agents:' 'fcc-claude, fcc-codex, fcc-opencode, and more'
 printf '%-18s%s\n' 'Admin UI:' 'http://127.0.0.1:8082'
 printf '%-18s%s\n' 'GitHub Copilot:' 'Admin UI → Providers → OAuth providers → GitHub Copilot → Connect'
 printf '%-18s%s\n' 'Installed build:' "$run_sha"
