@@ -34,7 +34,7 @@
 >
 > <sub>Those repos are just suggestions — any port should work.</sub>
 
-This repository is the Termux/Android port of [Free Claude Code](https://github.com/Alishahryar1/free-claude-code), auto-synced with upstream every 12 hours. The phone only installs prebuilt wheels: native dependencies (pydantic-core, jiter, audioop-lts) are compiled in CI for `android_24_arm64_v8a` / CPython 3.14. Nothing is compiled on the device.
+This repository is the Termux/Android port of [Free Claude Code](https://github.com/Alishahryar1/free-claude-code), auto-synced with upstream every 12 hours. The phone only installs prebuilt wheels — nothing is compiled on the device.
 
 ## Requirements
 
@@ -42,17 +42,11 @@ This repository is the Termux/Android port of [Free Claude Code](https://github.
 - Android ARM64 device, Android 7+ (API 24)
 - CPython **3.14.10**, exact match — the installer checks your Python version before downloading anything
 
-No GitHub account, token, or `gh` CLI: the repository and its releases are public, and plain `curl` does everything.
-
 ## Install
-
-One command in Termux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mymymydevproject/free-claude-code-termux/termux/scripts/termux/install.sh | sh
 ```
-
-The installer streams straight into `sh` (nothing left on disk), downloads the checksum-verified wheelhouse from the rolling `termux-wheelhouse-latest` release, installs into a versioned venv under `~/.fcc/termux/venvs/`, and only then flips the `current` symlink — an interrupted install leaves the previous one working.
 
 ## Run
 
@@ -86,7 +80,7 @@ fcc-update --check       # report only (exit 1 = update available)
 fcc-update --update-now  # force a check + install now
 ```
 
-`fcc-update` tracks the rolling `termux-wheelhouse-latest` release, which CI refreshes on every successful build — no GitHub account needed here either. It restarts nothing by itself: after updating, restart `fcc-server`. Releases never expire, and the [releases page](https://github.com/mymymydevproject/free-claude-code-termux/releases) also keeps versioned snapshots (like `v6.19.81a`) as permanent copies.
+After updating, restart `fcc-server`.
 
 ## Uninstall
 

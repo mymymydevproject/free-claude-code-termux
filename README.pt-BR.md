@@ -34,7 +34,7 @@
 >
 > <sub>Esses repos são só sugestões — qualquer port deve funcionar.</sub>
 
-Esse repo é o port pro Termux do [Free Claude Code](https://github.com/Alishahryar1/free-claude-code), sincronizado automático com o upstream a cada 12 h. O celular só instala wheel pronta: as dependências nativas (pydantic-core, jiter, audioop-lts) são compiladas no CI pra `android_24_arm64_v8a` / CPython 3.14. Nada compila no aparelho.
+Esse repo é o port pro Termux do [Free Claude Code](https://github.com/Alishahryar1/free-claude-code), sincronizado automático com o upstream a cada 12 h. O celular só instala wheel pronta — nada compila no aparelho.
 
 ## O que precisa
 
@@ -42,17 +42,11 @@ Esse repo é o port pro Termux do [Free Claude Code](https://github.com/Alishahr
 - Aparelho Android ARM64, Android 7+ (API 24)
 - CPython **3.14.10** exato — o instalador confere a sua versão do Python antes de baixar qualquer coisa
 
-Sem conta GitHub, token ou `gh`: o repo e as releases são públicos, e um `curl` simples faz tudo.
-
 ## Instalar
-
-Um comando só, no Termux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mymymydevproject/free-claude-code-termux/termux/scripts/termux/install.sh | sh
 ```
-
-O instalador é servido direto pro `sh` (não sobra arquivo nenhum no disco), baixa o wheelhouse com checksum verificado da release rolante `termux-wheelhouse-latest`, instala num venv versionado em `~/.fcc/termux/venvs/` e só depois vira o symlink `current` — se a instalação cair no meio, a que já tava lá continua de pé.
 
 ## Usar
 
@@ -86,7 +80,7 @@ fcc-update --check       # só informa (exit 1 = tem update)
 fcc-update --update-now  # força a checagem + instalação agora
 ```
 
-O `fcc-update` segue a release rolante `termux-wheelhouse-latest`, que o CI atualiza a cada build com sucesso — aqui também não precisa de conta GitHub. Ele não reinicia nada sozinho: depois de atualizar, reinicia o `fcc-server`. Release não expira, e a [página de releases](https://github.com/mymymydevproject/free-claude-code-termux/releases) também guarda snapshots versionados (tipo a `v6.19.81a`) como cópias permanentes.
+Depois de atualizar, reinicia o `fcc-server`.
 
 ## Desinstalar
 
