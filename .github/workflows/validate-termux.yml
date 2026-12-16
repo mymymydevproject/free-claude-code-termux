@@ -39,20 +39,6 @@ jobs:
       - name: Compile Python sources
         run: python -m compileall -q src scripts/termux
 
-      - name: Check embedded fcc-update matches scripts/termux/fcc-update
-        run: |
-          python - <<'PYTHON'
-          from pathlib import Path
-          install = Path("scripts/termux/install.sh").read_text()
-          begin = "<<'FCCUPDATE_EOF'\n"
-          start = install.index(begin) + len(begin)
-          end = install.index("\nFCCUPDATE_EOF\n", start)
-          embedded = install[start:end]
-          canonical = Path("scripts/termux/fcc-update").read_text().rstrip("\n")
-          assert embedded == canonical, "embedded fcc-update drifted from scripts/termux/fcc-update"
-          print("embedded fcc-update: OK")
-          PYTHON
-
       - name: Install YAML parser
         run: python -m pip install --disable-pip-version-check pyyaml
 

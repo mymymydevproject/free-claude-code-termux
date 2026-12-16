@@ -39,16 +39,21 @@ The upstream project remains AGPL-3.0-only. This Termux profile does not change 
 ## Updates (`fcc-update`)
 
 The installer puts a Termux-native `fcc-update` in `$PREFIX/bin` (the desktop
-profile's uv-based updater is replaced inside the venv). It checks the tip of
-the `termux` branch at most once every 12 h (`FCC_TERMUX_UPDATE_INTERVAL_HOURS`)
-and delegates the install to `install.sh` above, so stale artifacts are never
-used:
+profile's uv-based updater is replaced inside the venv by a copy fetched from
+this repo at install time — `scripts/termux/fcc-update` is the single source).
+It checks the newest *successful* wheelhouse build at most once every 12 h
+(`FCC_TERMUX_UPDATE_INTERVAL_HOURS`) and delegates the install to `install.sh`
+above, so stale artifacts are never used:
 
 ```sh
 fcc-update               # check (12 h interval) and install if newer
 fcc-update --check       # report only (exit 1 = update available)
 fcc-update --update-now  # force a check + install now
 ```
+
+GitHub Actions artifacts expire after 30 days. If the newest successful build
+is older than that (quiet repository), trigger **Build Termux wheelhouse**
+manually (Actions → Run workflow) before installing or updating.
 
 After updating, restart `fcc-server`; the running process keeps the old code.
 

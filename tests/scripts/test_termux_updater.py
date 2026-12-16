@@ -10,16 +10,10 @@ UPDATER = ROOT / "scripts" / "termux" / "fcc-update"
 UNINSTALL = ROOT / "scripts" / "termux" / "uninstall.sh"
 
 
-def _embedded_updater() -> str:
+def test_installer_fetches_the_standalone_updater() -> None:
     text = INSTALL.read_text(encoding="utf-8")
-    begin = "<<'FCCUPDATE_EOF'\n"
-    start = text.index(begin) + len(begin)
-    end = text.index("\nFCCUPDATE_EOF\n", start)
-    return text[start:end]
-
-
-def test_embedded_fcc_update_matches_standalone_file() -> None:
-    assert _embedded_updater() == UPDATER.read_text(encoding="utf-8").rstrip("\n")
+    assert "contents/scripts/termux/fcc-update?ref=$run_sha" in text
+    assert "FCCUPDATE_EOF" not in text
 
 
 def test_updater_does_not_use_desktop_uv_flow() -> None:
@@ -27,6 +21,21 @@ def test_updater_does_not_use_desktop_uv_flow() -> None:
     assert "uv tool" not in text
     assert "Alishahryar1/free-claude-code/main/scripts/install.sh" not in text
     assert "FCC_TERMUX_UPDATE_INTERVAL_HOURS" in text
+
+
+def test_updater_tracks_successful_builds_not_the_branch_tip() -> None:
+    # Comparing against the branch tip announces "updates" for docs-only
+    # commits or failed builds, then installs the same build forever.
+    text = UPDATER.read_text(encoding="utf-8")
+    assert "gh run list" in text
+    assert "--status success" in text
+    assert 'gh api "repos/$REPOSITORY/commits/$BRANCH"' not in text
+
+
+def test_installer_pins_python_to_the_built_version() -> None:
+    text = INSTALL.read_text(encoding="utf-8")
+    assert "platform.python_version()" in text
+    assert 'startswith("3.14.")' not in text
 
 
 def test_termux_scripts_pass_sh_syntax_check() -> None:

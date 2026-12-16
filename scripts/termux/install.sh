@@ -60,6 +60,10 @@ case "$compare_status" in
     *) fail 'The latest successful wheelhouse build is not an ancestor of the current branch. Run the heavy build before installing.' ;;
 esac
 changed_paths=$(printf '%s' "$compare_json" | python -c 'import json,sys; print("\n".join(f["filename"] for f in json.load(sys.stdin).get("files", [])))')
+# GitHub caps the compare API's changed-file list (~300 entries); a truncated
+# list could hide a build-input change, so refuse instead of guessing.
+changed_count=$(printf '%s\n' "$changed_paths" | grep -c . || true)
+[ "$changed_count" -lt 300 ] || fail 'Too many changed files to verify wheelhouse freshness (GitHub compare caps its file list); re-run the build workflow before installing.'
 while IFS= read -r changed_path; do
     [ -n "$changed_path" ] || continue
     case "$changed_path" in
@@ -88,12 +92,24 @@ gh run download "$run_id" \
 [ -f "$wheelhouse/SHA256SUMS" ] || fail 'The wheel checksums are missing.'
 (cd "$wheelhouse" && sha256sum -c SHA256SUMS)
 python - "$wheelhouse/manifest.json" "$run_sha" <<'PYMANIFEST'
-import json, sys
+import json, platform, sys
 manifest = json.load(open(sys.argv[1]))
 if manifest.get("source_commit") != sys.argv[2]:
     raise SystemExit("Artifact commit does not match the current termux branch.")
-if manifest.get("target") != "android_24_arm64_v8a" or not str(manifest.get("python", "")).startswith("3.14."):
-    raise SystemExit("Artifact target or Python version does not match this installer.")
+if manifest.get("target") != "android_24_arm64_v8a":
+    raise SystemExit("Artifact target does not match this installer (expected android_24_arm64_v8a).")
+# shortcut: exact match only, because the app wheel pins requires-python to
+# the build interpreter (==3.14.10 in pyproject.toml) and a loose 3.14.* check
+# would pass here, then fail at pip with a cryptic metadata error after every
+# download. Upgrade to a specifier-range check if the pin ever becomes a range.
+built_for = str(manifest.get("python", ""))
+have = platform.python_version()
+if built_for != have:
+    raise SystemExit(
+        f"Wheelhouse was built for Python {built_for}, but this Termux runs {have}. "
+        "The application wheel requires an exact match: wait for a rebuild against "
+        "your Python version, or keep Termux's python at the built version."
+    )
 PYMANIFEST
 
 printf '\n== Installing FCC into an isolated environment ==\n'
@@ -171,130 +187,15 @@ tmp_link="$INSTALL_ROOT/.current.tmp.$$"
 ln -sfn "$venv" "$tmp_link"
 mv -Tf "$tmp_link" "$INSTALL_ROOT/current" 2>/dev/null || ln -sfn "$venv" "$INSTALL_ROOT/current"
 
-# Replace the desktop profile's fcc-update (uv-based, wrong on Termux) with the
-# Termux updater shipped in this repo. Keep the two in sync: tests/scripts
-# compares the embedded copy below against scripts/termux/fcc-update.
-cat > "$INSTALL_ROOT/current/bin/fcc-update" <<'FCCUPDATE_EOF'
-#!/data/data/com.termux/files/usr/bin/sh
-# fcc-update (Termux profile only): keep this phone on the newest successful
-# wheelhouse build of the Termux fork.
-#
-#   fcc-update              Check (at most once per interval) and install if newer.
-#   fcc-update --check      Report only. Exit 0 = up to date, 1 = update available.
-#   fcc-update --update-now Force a check and install now, ignoring the interval.
-#   fcc-update --status     Same report as --check, always exits 0.
-#
-# The default interval is 12 h (FCC_TERMUX_UPDATE_INTERVAL_HOURS). The actual
-# install is delegated to scripts/termux/install.sh at the tip of the branch,
-# which re-validates the wheelhouse, smoke-tests it, and only then flips the
-# `current` symlink. This script never installs from a stale artifact.
-set -eu
-
-REPOSITORY="${FCC_TERMUX_REPO:-mymymydevproject/free-claude-code-termux}"
-BRANCH="${FCC_TERMUX_BRANCH:-termux}"
-INSTALL_ROOT="${FCC_TERMUX_INSTALL_ROOT:-$HOME/.fcc/termux}"
-INTERVAL_HOURS="${FCC_TERMUX_UPDATE_INTERVAL_HOURS:-12}"
-STAMP_FILE="$INSTALL_ROOT/.last-update-check"
-MODE="update"
-FORCE=0
-ASSUME_YES=0
-
-case "${1:-}" in
-    --check) MODE="check" ;;
-    --status) MODE="status" ;;
-    --update-now|--force) FORCE=1 ;;
-    --yes|-y) ASSUME_YES=1 ;;
-    "") ;;
-    *) printf 'fcc-update: unknown argument: %s\n' "$1" >&2; exit 2 ;;
-esac
-case "${2:-}" in
-    --yes|-y) ASSUME_YES=1 ;;
-    --update-now|--force) FORCE=1 ;;
-    "") ;;
-    *) printf 'fcc-update: unknown argument: %s\n' "$2" >&2; exit 2 ;;
-esac
-
-fail() { printf 'fcc-update: %s\n' "$*" >&2; exit 1; }
-
-command -v gh >/dev/null 2>&1 || fail 'gh CLI not found; run: pkg install gh && gh auth login'
-
-installed_sha() {
-    # Older installs left an empty marker file; the venv dir name is the sha.
-    if [ -s "$INSTALL_ROOT/current/.fcc-installed" ]; then
-        cat "$INSTALL_ROOT/current/.fcc-installed"
-    elif [ -L "$INSTALL_ROOT/current" ]; then
-        basename "$(readlink "$INSTALL_ROOT/current")"
-    else
-        printf 'none'
-    fi
-}
-
-latest_sha() {
-    gh api "repos/$REPOSITORY/commits/$BRANCH" --jq .sha 2>/dev/null || return 1
-}
-
-stamp_age_hours() {
-    [ -f "$STAMP_FILE" ] || return 1
-    now=$(date +%s)
-    mtime=$(stat -c %Y "$STAMP_FILE" 2>/dev/null || date -r "$STAMP_FILE" +%s 2>/dev/null) || return 1
-    case "$mtime" in ''|*[!0-9]*) return 1 ;; esac
-    printf '%s' $(( (now - mtime) / 3600 ))
-}
-
-touch_stamp() {
-    mkdir -p "$INSTALL_ROOT"
-    : > "$STAMP_FILE" 2>/dev/null || true
-}
-
-current_sha=$(installed_sha)
-case "$current_sha" in
-    none|'') fail "no FCC Termux install found under $INSTALL_ROOT; run the installer first" ;;
-esac
-
-if [ "$MODE" = update ] && [ "$FORCE" = 0 ]; then
-    age=$(stamp_age_hours || printf '999')
-    if [ "$age" -lt "$INTERVAL_HOURS" ]; then
-        printf 'fcc-update: checked %sh ago (interval %sh). Nothing to do; use --update-now to force.\n' "$age" "$INTERVAL_HOURS"
-        exit 0
-    fi
-fi
-
-printf 'fcc-update: checking %s (%s) ...\n' "$REPOSITORY" "$BRANCH"
-new_sha=$(latest_sha) || fail "could not read $BRANCH tip via gh (auth expired?)"
-touch_stamp
-
-if [ "$new_sha" = "$current_sha" ]; then
-    printf 'fcc-update: already on the newest build (%s).\n' "$current_sha"
-    exit 0
-fi
-
-printf 'fcc-update: update available: %s -> %s\n' "$current_sha" "$new_sha"
-if [ "$MODE" = check ]; then
-    exit 1
-fi
-if [ "$MODE" = status ]; then
-    exit 0
-fi
-
-if [ "$ASSUME_YES" = 0 ] && [ -t 0 ]; then
-    printf 'fcc-update: install the newest wheelhouse build now? [y/N] '
-    read -r answer
-    case "${answer}" in y|Y|yes|YES) ;; *) printf 'fcc-update: skipped. Run fcc-update --update-now to install later.\n'; exit 0 ;; esac
-fi
-
-tmp_base=${TMPDIR:-$PREFIX/tmp}
-mkdir -p "$tmp_base"
-installer=$(mktemp "$tmp_base/fcc-install.XXXXXX")
-trap 'rm -f "$installer"' EXIT HUP INT TERM
+# Install the Termux updater shipped in this repo (single source of truth:
+# scripts/termux/fcc-update), replacing the desktop profile's uv-based one.
+# Pinned to the commit the wheelhouse was built from.
 gh api -H 'Accept: application/vnd.github.raw' \
-    "repos/$REPOSITORY/contents/scripts/termux/install.sh?ref=$BRANCH" > "$installer" \
-    || fail 'could not download scripts/termux/install.sh'
-sh -n "$installer" || fail 'downloaded installer failed syntax check; aborting'
-printf 'fcc-update: installing %s ...\n' "$new_sha"
-sh "$installer"
-printf 'fcc-update: done. Restart fcc-server to run the new build (running processes keep the old code).\n'
-FCCUPDATE_EOF
-chmod 700 "$INSTALL_ROOT/current/bin/fcc-update"
+    "repos/$REPOSITORY/contents/scripts/termux/fcc-update?ref=$run_sha" \
+    > "$venv/bin/fcc-update.new" || fail 'could not download scripts/termux/fcc-update'
+sh -n "$venv/bin/fcc-update.new" || fail 'downloaded fcc-update failed syntax check'
+chmod 700 "$venv/bin/fcc-update.new"
+mv -f "$venv/bin/fcc-update.new" "$venv/bin/fcc-update"
 
 for command_name in fcc-server fcc-doctor fcc-update; do
     cat > "$PREFIX/bin/$command_name" <<EOF

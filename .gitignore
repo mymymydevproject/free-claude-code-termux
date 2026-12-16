@@ -21,3 +21,6 @@ llama_cache
 # Local owner-only tooling: never commit maintainer secrets/tooling.
 .fcc-admin-updater/
 .fcc/
+
+# Local wheelhouse build output (CI uploads artifacts; releases archive them).
+/wheelhouse-out/

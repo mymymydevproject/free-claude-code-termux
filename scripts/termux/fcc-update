@@ -7,14 +7,19 @@
 #   fcc-update --update-now Force a check and install now, ignoring the interval.
 #   fcc-update --status     Same report as --check, always exits 0.
 #
-# The default interval is 12 h (FCC_TERMUX_UPDATE_INTERVAL_HOURS). The actual
-# install is delegated to scripts/termux/install.sh at the tip of the branch,
-# which re-validates the wheelhouse, smoke-tests it, and only then flips the
-# `current` symlink. This script never installs from a stale artifact.
+# The default interval is 12 h (FCC_TERMUX_UPDATE_INTERVAL_HOURS). "Newer"
+# means the newest *successful* wheelhouse build, not the branch tip: a
+# docs-only commit or a failed build produces nothing installable, and
+# comparing against the tip would announce updates that install the same
+# build forever. The actual install is delegated to scripts/termux/install.sh
+# at the tip of the branch, which re-validates the wheelhouse, smoke-tests it,
+# and only then flips the `current` symlink. This script never installs from a
+# stale artifact.
 set -eu
 
 REPOSITORY="${FCC_TERMUX_REPO:-mymymydevproject/free-claude-code-termux}"
 BRANCH="${FCC_TERMUX_BRANCH:-termux}"
+WORKFLOW="build-termux-wheelhouse.yml"
 INSTALL_ROOT="${FCC_TERMUX_INSTALL_ROOT:-$HOME/.fcc/termux}"
 INTERVAL_HOURS="${FCC_TERMUX_UPDATE_INTERVAL_HOURS:-12}"
 STAMP_FILE="$INSTALL_ROOT/.last-update-check"
@@ -53,7 +58,10 @@ installed_sha() {
 }
 
 latest_sha() {
-    gh api "repos/$REPOSITORY/commits/$BRANCH" --jq .sha 2>/dev/null || return 1
+    # headSha of the newest successful wheelhouse run = newest installable build.
+    gh run list --repo "$REPOSITORY" --workflow "$WORKFLOW" --branch "$BRANCH" \
+        --status success --limit 1 --json headSha --jq '.[0].headSha // empty' \
+        2>/dev/null || return 1
 }
 
 stamp_age_hours() {
@@ -83,7 +91,8 @@ if [ "$MODE" = update ] && [ "$FORCE" = 0 ]; then
 fi
 
 printf 'fcc-update: checking %s (%s) ...\n' "$REPOSITORY" "$BRANCH"
-new_sha=$(latest_sha) || fail "could not read $BRANCH tip via gh (auth expired?)"
+new_sha=$(latest_sha) || fail "could not read the latest successful wheelhouse build via gh (auth expired?)"
+[ -n "$new_sha" ] || fail 'no successful wheelhouse build exists yet; wait for the build workflow to finish'
 touch_stamp
 
 if [ "$new_sha" = "$current_sha" ]; then

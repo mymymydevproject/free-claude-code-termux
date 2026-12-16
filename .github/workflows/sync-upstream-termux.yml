@@ -108,7 +108,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TITLE="sync: conflitos upstream/main (${{ needs.check-upstream-updates.outputs.upstream_sha }})"
+          # No SHA in the title: a conflict that persists across several
+          # upstream commits must stay one open issue, not one per 12 h run.
+          TITLE="sync: conflitos upstream/main"
           if gh issue list --repo "${{ github.repository }}" --search "$TITLE" --state open --json number --jq 'length' | grep -qx '0'; then
             gh issue create --repo "${{ github.repository }}" --title "$TITLE" \
               --body "O sync automático de 12h falhou ao mesclar upstream/main na branch termux. Arquivos em conflito (se capturados): ver conflicts.txt no job. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true
